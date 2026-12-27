@@ -153,23 +153,23 @@ const LV=[
 {m:-2,name:'Sandbox',where:'in the sandbox',light:0xeef2ff,floor:0xffffff,wall:{sp:0,paint:'#222',tile:[60,64,70]},map:[
 "############################",
 "#..........................#",
-"#..L....L....L....L....L...#",
+"#....L........L........L...#",
 "#..........................#",
 "#..........................#",
 "#..........................#",
-"#..L....L....L....L....L...#",
+"#....L........L........L...#",
 "#..........................#",
 "#..........................#",
 "#..........................#",
-"#..L....L....L....L....L...#",
+"#....L........L........L...#",
 "#..........................#",
 "#..........................#",
 "#..........................#",
-"#..L....L....L....L....L...#",
+"#....L........L........L...#",
 "#..........................#",
 "#..........................#",
 "#..........................#",
-"#..L....L....L....L....L...#",
+"#....L........L........L...#",
 "############################"]}];
 const NL=LV.length,NC=rows*cols,NN=NL*NC;
 // the maps you can vote for; each one is a stack of floors above. The lobby is the last floor and is never played on.
@@ -195,7 +195,9 @@ const isTouch=matchMedia('(pointer: coarse)').matches;
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')]}
 // a physically based material from a downloaded texture set, or null if it isn't there
-function pbr(id,rx=1,ry=1,o){const T=ASSETS.tex[id];if(!T||!T.map)return null;const cl=t=>{if(!t)return null;const c=t.clone();c.needsUpdate=true;c.wrapS=c.wrapT=THREE.RepeatWrapping;c.repeat.set(rx,ry);c.anisotropy=8;return c};
+// textures are shared: one copy per texture and tiling, however many materials use it (copies each cost GPU memory)
+const PBRC=new Map();
+function pbr(id,rx=1,ry=1,o){const T=ASSETS.tex[id];if(!T||!T.map)return null;const cl=t=>{if(!t)return null;const key=t.uuid+'|'+rx+'|'+ry;if(PBRC.has(key))return PBRC.get(key);const c=t.clone();c.needsUpdate=true;c.wrapS=c.wrapT=THREE.RepeatWrapping;c.repeat.set(rx,ry);c.anisotropy=4;PBRC.set(key,c);return c};
   const m=new THREE.MeshStandardMaterial(Object.assign({map:cl(T.map),normalMap:cl(T.normal),roughnessMap:cl(T.rough),roughness:1,metalness:0},o||{}));if(T.metal){m.metalnessMap=cl(T.metal);m.metalness=1}return m}
 // a copy of a downloaded model, scaled to fit a w x h x d box with its feet on the floor (turned 90 degrees if that fits its shape better)
 const _bb=new THREE.Box3(),_bs=new THREE.Vector3();
@@ -417,7 +419,8 @@ function fixture(l,x,z,lit){
     const b=new THREE.Mesh(new THREE.SphereGeometry(.08,14,10),mat);b.position.y=-.1;g.add(b)}
   else{g.add(new THREE.Mesh(fixGeo,mat));const h=new THREE.Mesh(new THREE.BoxGeometry(1.8,.05,.5),housing);h.position.y=.04;g.add(h)}
   if(!lit&&fx==='tube'&&lr()<.4){g.rotation.z=.35;g.position.y-=.25}
-  if(lit){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloT,color:LV[l].light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.6}));halo.scale.set(2.2,1.1,1);halo.position.set(x,l*FH+CEIL(l)-.16,z);G[l].add(halo);
+  if(lit&&l===SANDBOX_L){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloT,color:LV[l].light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.6}));halo.scale.set(2.2,1.1,1);halo.position.set(x,l*FH+CEIL(l)-.16,z);G[l].add(halo);mat.userData.fx=[halo,null]}
+  else if(lit){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloT,color:LV[l].light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.6}));halo.scale.set(2.2,1.1,1);halo.position.set(x,l*FH+CEIL(l)-.16,z);G[l].add(halo);
     const beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({map:beamT,color:LV[l].light,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.07,side:THREE.DoubleSide}));beam.position.set(x,l*FH+CEIL(l)/2-.05,z);if(l===SANDBOX_L)beam.scale.y=CEIL(l)/H;G[l].add(beam);mat.userData.fx=[halo,beam]}
   G[l].add(g);return mat;
 }
@@ -732,13 +735,13 @@ function mergeLevel(grp){
     if(!buckets.has(o.material))buckets.set(o.material,[]);buckets.get(o.material).push(o)});
   const cat=a=>{let L=0;a.forEach(x=>L+=x.length);const r=new Float32Array(L);let k=0;a.forEach(x=>{r.set(x,k);k+=x.length});return r};
   buckets.forEach((list,mat)=>{if(list.length<2)return;const P=[],N=[],U=[];
-    for(const o of list){const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);
+    for(const o of list){const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();if(!g.attributes.position)continue;if(!g.attributes.normal)g.computeVertexNormals();g.applyMatrix4(o.matrixWorld);
       const pa=g.attributes.position.array;P.push(pa);N.push(g.attributes.normal.array);U.push(g.attributes.uv?g.attributes.uv.array:new Float32Array(pa.length/3*2));kill.push(o)}
     const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(cat(P),3));mg.setAttribute('normal',new THREE.BufferAttribute(cat(N),3));mg.setAttribute('uv',new THREE.BufferAttribute(cat(U),2));
     mg.computeBoundingSphere();const mm=new THREE.Mesh(mg,mat);mm.receiveShadow=true;mm.castShadow=!mat.transparent;grp.add(mm)});
   kill.forEach(o=>o.parent.remove(o));
 }
-try{G.forEach(mergeLevel)}catch(e){console.warn('merge skipped',e)}
+G.forEach((g,l)=>{try{mergeLevel(g)}catch(e){console.warn('merge skipped on floor',l,e)}});
 G.forEach(g=>g.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh){o.receiveShadow=true;o.castShadow=!o.material.transparent}}));
 
 /* wall writing and signs */
@@ -888,7 +891,7 @@ function ctrlPos(h,out){rig.updateMatrixWorld(true);h.grip.getWorldPosition(out)
 function hapt(name,i,ms){try{const ss=renderer.xr.getSession();if(ss)for(const s of ss.inputSources)if(s.handedness===name){const a=s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(a&&a.pulse)a.pulse(Math.min(1,i),ms)}}catch(e){}}
 function slap(h,sp){
   if(sp<.25)return;const v=Math.min(1,sp/3);hapt(h.name,.15+v*.85,25+v*45);
-  if(ac){const t0=ac.currentTime,pan=h.name==='left'?-.35:.35,T=SURFSND[themeOf(levelOf(pos.y))],smp=sample(onWater()?'splash':'slap');
+  if(ac){const t0=ac.currentTime,pan=h.name==='left'?-.35:.35,T=surfSnd(),smp=sample(onWater()?'splash':'slap');
     if(smp)playSample(smp,.25+v*.75,pan,.9+Math.random()*.2);
     else{const s=src(),f=bq('bandpass',Math.min(4000,T.f*.6+v*900),.9);s.connect(f);env(f,.08+v*.5,.0015,.06+v*.05,t0).connect(out(.4,pan));s.start(t0,Math.random()*1.5,.15);
       const k=ac.createOscillator();k.frequency.setValueAtTime(140+v*60,t0);k.frequency.exponentialRampToValueAtTime(60,t0+.07);env(k,.05+v*.25,.002,.08,t0).connect(out(.25,pan));k.start(t0);k.stop(t0+.1)}
@@ -2031,7 +2034,6 @@ function flamer(){const g=new THREE.Group();cyl(.075,.085,.76,mGunR,0,.4,0,g,16)
 function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K.a[0],tear:null,bodyYaw:0,head:null,tag:null,mon:true,sw:.34,sd:.3,td:.62,kind,blades:[]};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;torso.add(new THREE.Mesh(modelGeo('bBody'+kind),K.a));
   if(withHead){const h=new THREE.Group();A.g.add(h);A.head=h;h.add(new THREE.Mesh(modelGeo('bHead'+kind),K.a));
-    for(const ex of kind===1?[-.095]:kind===2?[.095]:[]){const e=monEye(.056);e.position.set(ex,.04,-.243);h.add(e);A.eyes=(A.eyes||[]).concat(e)}
     if(kind===1){const fs=sword(.86,.13);fs.position.set(0,.19,-.2);fs.quaternion.setFromUnitVectors(UPV,_v.set(0,.5,-.87).normalize());h.add(fs);A.blades.push(fs)}
     if(kind===2){const sc=cyl(.048,.056,.12,mGunM,-.095,.04,-.26,h,14);sc.rotation.x=Math.PI/2;const ln=cyl(.038,.038,.01,mLensR,-.095,.04,-.322,h,14);ln.rotation.x=Math.PI/2;for(let i=0;i<3;i++){const sw=box(.02,.012,.06,mGunR,-.05+i*.01,.1-i*.035,-.24,h);sw.rotation.z=.6}}
     if(kind===3){for(const sd of[-1,1]){const f=cyl(.07,.07,.11,mRubber,sd*.16,-.21,-.36,h,14);f.rotation.set(Math.PI/2,0,sd*.5);const gl=cyl(.052,.052,.01,mGoggle,sd*.095,.05,-.372,h,18);gl.rotation.x=Math.PI/2}}}
@@ -2066,11 +2068,11 @@ const MROOM=[];
 function statue(l,x,z,k,onPick){const y0=l*FH,pl=new THREE.Group();pl.position.set(x,y0,z);G[l].add(pl);cyl(1,1.1,.3,mConcP,0,.15,0,pl,32);
   const rg=new THREE.Mesh(new THREE.TorusGeometry(.95,.04,8,40),M_(0x400000,.4,0,{emissive:0xff2a1a,emissiveIntensity:0}));rg.rotation.x=Math.PI/2;rg.position.y=.31;pl.add(rg);
   colliders.push({l,h:.3,x0:x-1.1,x1:x+1.1,z0:z-1.1,z1:z+1.1});
-  if(k===0){const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);scene.add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
+  if(k===0){const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);G[l].add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
     const hd=new THREE.Group();hd.position.set(0,1.08,.83);b.add(hd);hd.add(new THREE.Mesh(modelGeo('mHead'),MON_MATS));g.updateMatrixWorld(true);
-    for(const s2 of[-1,1]){const c=sculptLimb('mArm',-s2,MON_SK);scene.add(c.mesh);curlLimb(c,-s2,.55,.6,.5);const S2=g.localToWorld(new THREE.Vector3(s2*.5,.82,.35)),E2=g.localToWorld(new THREE.Vector3(s2*.62,.42,.62)),W2=g.localToWorld(new THREE.Vector3(s2*.55,.08,.95));
+    for(const s2 of[-1,1]){const c=sculptLimb('mArm',-s2,MON_SK);G[l].add(c.mesh);curlLimb(c,-s2,.55,.6,.5);const S2=g.localToWorld(new THREE.Vector3(s2*.5,.82,.35)),E2=g.localToWorld(new THREE.Vector3(s2*.62,.42,.62)),W2=g.localToWorld(new THREE.Vector3(s2*.55,.08,.95));
       frameQ(QW,E2,W2,_v.set(-1,0,0));poseLimb(c,S2,E2,W2,QW,.92*1.22)}}
-  else{const B=buildBrute(k,true);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+1.2,z),0,1,null,null,true)}
+  else{const B=buildBrute(k,true);G[l].add(B.g);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+1.2,z),0,1,null,null,true)}
   const lb=lab2([MONSTERS[k].name,MONSTERS[k].desc],1.7);lb.position.set(x,y0+3.05,z);G[l].add(lb);
   const R={k,l,ring:rg,btn:addButton(l,x,z-2.1,'CHOOSE',()=>onPick(k),0x9a2a1e,MONSTERS[k].name)};MROOM.push(R);return R}
 const pickMon=k=>{myMon=k;try{localStorage.setItem('hush-mon',k)}catch(e){}showFloor('When it is your turn, you will be '+MONSTERS[k].name+'.');profileChanged()};
@@ -2332,12 +2334,13 @@ let snapT=0;function snapSound(){if(!ac||t-snapT<.05)return;snapT=t;const t0=ac.
 function doorCreak(){if(!ac)return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(320,t0);o.frequency.linearRampToValueAtTime(240,t0+.5);
   const f=bq('bandpass',1100,9);o.connect(f);env(f,.08,.05,.5,t0).connect(out(.3));o.start(t0);o.stop(t0+.7)}
 // footsteps: a heel strike then a toe roll, shaped by the surface you are on (tile, school lino, wet concrete, carpet). Real recordings are used if downloaded.
-const SURFSND=[{f:2600,q:.9,body:90,click:.5,tail:.07},{f:3200,q:1.1,body:110,click:.6,tail:.05,squeak:.08},{f:1500,q:.8,body:80,click:.3,tail:.09},{f:650,q:.7,body:70,click:.05,tail:.04}];
+const SURFSND=[{f:2600,q:.9,body:90,click:.5,tail:.07},{f:3200,q:1.1,body:110,click:.6,tail:.05,squeak:.08},{f:1500,q:.8,body:80,click:.3,tail:.09},{f:650,q:.7,body:70,click:.05,tail:.04},{f:1900,q:1,body:95,click:.35,tail:.05,squeak:.05}];
+const surfSnd=()=>SURFSND[themeOf(levelOf(pos.y))]||SURFSND[0];
 let stepAlt=0;
 function sample(kind){const L=ASSETS.sounds&&ASSETS.sounds[kind];if(!L||!L.length||!ac)return null;const k=L[Math.random()*L.length|0];if(!k.buf&&!k.dec){k.dec=1;ac.decodeAudioData(k.data.slice(0),b=>k.buf=b,()=>{})}return k.buf||null}
 function playSample(buf,gain,pan,rate){const s=ac.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=ac.createGain();g.gain.value=gain;s.connect(g);g.connect(out(.35,pan));s.start()}
 function footstep(hard,soft){
-  if(!ac)return;const T=SURFSND[themeOf(levelOf(pos.y))],t0=ac.currentTime,v=(hard?1:soft?.35:.65)*(.85+Math.random()*.3),pan=(stepAlt^=1)?-.12:.12;
+  if(!ac)return;const T=surfSnd(),t0=ac.currentTime,v=(hard?1:soft?.35:.65)*(.85+Math.random()*.3),pan=(stepAlt^=1)?-.12:.12;
   const smp=sample(onWater()?'splash':'step'+themeOf(levelOf(pos.y)));
   if(smp)playSample(smp,v*.9,pan,.92+Math.random()*.16);
   else{
@@ -2621,7 +2624,7 @@ function updateLights(dt){
     if(M.g.visible&&L.l===ml){const dm=Math.hypot(L.x-M.x,L.z-M.z);if(dm<9){const q=1-dm/9;on*=Math.random()<q*.35?.03:1-q*.8}}
     if(L.dead>0){L.dead-=dt;on=0}
     L.v+=(on-L.v)*Math.min(1,dt*45);
-    L.fix.emissiveIntensity=L.v*1.7;if(L.fix.userData.fx){L.fix.userData.fx[0].material.opacity=L.v*.6;L.fix.userData.fx[1].material.opacity=QUALITY.high?L.v*.07:0}
+    L.fix.emissiveIntensity=L.v*1.7;if(L.fix.userData.fx){L.fix.userData.fx[0].material.opacity=L.v*.6;const bm=L.fix.userData.fx[1];if(bm){const on=QUALITY.high&&!inVR&&L.v>.05;bm.visible=on;if(on)bm.material.opacity=L.v*.07}}
     if(L.l===levelOf(pos.y)){const d=Math.hypot(L.x-pos.x,L.z-pos.z);hum+=L.v/(1+d*d*.25)}
   }
   poolT-=dt;if(poolT<=0){poolT=.25;assignPool()}
