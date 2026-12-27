@@ -1325,22 +1325,27 @@ function poseChain(C,pts){
 function armProfile(u,r1,r2,r3,r4,split,b1,b2){if(u<split){const k=u/split;return(r1+(r2-r1)*k)*(1+(b1-1)*Math.sin(Math.PI*k))}const k=(u-split)/(1-split);return(r3+(r4-r3)*k)*(1+(b2-1)*Math.sin(Math.PI*k))}
 
 /* ---------- apes: the local player's body and every remote player ---------- */
-function furTex(){const r=rng(17),[c,g]=mk(512,512);g.fillStyle='#a9a49c';g.fillRect(0,0,512,512);
-  for(let i=0;i<120;i++)stain(g,r()*512,r()*512,20+r()*60,r()<.5?'rgba(70,64,58,':'rgba(200,195,186,',.25);
-  for(let i=0;i<14000;i++){const x=r()*512,y=r()*512,a=1.5+(r()-.5)*.5,l=5+r()*16,d=r();g.strokeStyle=d<.45?`rgba(28,24,20,${.25+r()*.4})`:d<.85?`rgba(120,112,102,${.25+r()*.35})`:`rgba(240,236,228,${.2+r()*.3})`;
+// bright = the survivors' fur: light strands so the colour you pick stays vivid
+function furTex(bright){const r=rng(17),[c,g]=mk(512,512);g.fillStyle=bright?'#ece8e2':'#a9a49c';g.fillRect(0,0,512,512);
+  for(let i=0;i<120;i++)stain(g,r()*512,r()*512,20+r()*60,r()<.5?(bright?'rgba(150,146,140,':'rgba(70,64,58,'):'rgba(200,195,186,',.25);
+  for(let i=0;i<14000;i++){const x=r()*512,y=r()*512,a=1.5+(r()-.5)*.5,l=5+r()*16,d=r();g.strokeStyle=bright?(d<.3?`rgba(70,64,58,${.15+r()*.25})`:d<.75?`rgba(190,184,176,${.25+r()*.35})`:`rgba(255,253,250,${.25+r()*.35})`):d<.45?`rgba(28,24,20,${.25+r()*.4})`:d<.85?`rgba(120,112,102,${.25+r()*.35})`:`rgba(240,236,228,${.2+r()*.3})`;
     g.lineWidth=.6+r()*1.1;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l*.5+(r()-.5)*3,y+Math.sin(a)*l*.5,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}return c}
 function skinTexA(){const r=rng(21),[c,g]=mk(256,256);g.fillStyle='#3b3430';g.fillRect(0,0,256,256);
   speck(g,r,6000,0,0,256,256,v=>v<.5?`rgba(14,11,9,${v*.5})`:`rgba(92,82,74,${(v-.5)*.4})`,1.6);
   g.strokeStyle='rgba(12,10,8,.55)';for(let i=0;i<90;i++){const x=r()*256,y=r()*256,l=8+r()*30;g.lineWidth=.6+r();g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+l*.3,y+(r()-.5)*5,x+l*.7,y+(r()-.5)*5,x+l,y+(r()-.5)*4);g.stroke()}return c}
 const COLORS=[0x7a5236,0xb8352a,0xd9792a,0xd8b738,0x4f9e48,0x2aa2a8,0x3f66c8,0x8256c4,0xd2609c,0xcfcfcf];
+const cRGB=c=>{c=Math.max(0,Math.min(999,c|0));return[(c/100|0)%10,(c/10|0)%10,c%10]},colHex=c=>{const[r,g,b]=cRGB(c),k=v=>Math.round(v*255/9);return k(r)<<16|k(g)<<8|k(b)};
 const COLOR_NAMES=['brown','red','orange','yellow','green','teal','blue','purple','pink','white'];
 const hex6=c=>'#'+c.toString(16).padStart(6,'0');
-const furT=tex(furTex(),2,2),faceT=tex(skinTexA());
-const mFurBase=new THREE.MeshStandardMaterial({map:furT,bumpMap:furT,bumpScale:.035,roughness:.93});
+const furT=tex(furTex(),2,2),furTB=tex(furTex(true),2,2),faceT=tex(skinTexA());
+const mFurBase=new THREE.MeshStandardMaterial({map:furTB,bumpMap:furT,bumpScale:.035,roughness:.85});
 const mFace=new THREE.MeshStandardMaterial({map:faceT,bumpMap:faceT,bumpScale:.02,roughness:.52,color:0xffffff});
 const mPalm=mFace;
-const mCute=new THREE.MeshStandardMaterial({color:0xe9c3a0,roughness:.55}),mCuteSk=mCute.clone();mCuteSk.skinning=true;
-const mEyeG=new THREE.MeshStandardMaterial({color:0x0c0705,roughness:.04,metalness:.1}),mShine=new THREE.MeshBasicMaterial({color:0xffffff});
+const mCute=new THREE.MeshStandardMaterial({map:furTB,bumpMap:furT,bumpScale:.03,color:0xd2d0ca,roughness:.85}),mCuteSk=mCute.clone();mCuteSk.skinning=true;
+// an eyeball (r .054) with its dark iris cap facing forward (-Z)
+const EYEB=new THREE.SphereGeometry(.054,28,20),IRIS=(()=>{const g=new THREE.SphereGeometry(.0545,28,12,0,Math.PI*2,0,.64);g.rotateX(-Math.PI/2);return g})(),mMouthIn=new THREE.MeshBasicMaterial({color:0x050404});
+const mCrease=new THREE.MeshStandardMaterial({color:0x2e2c2a,roughness:.9}),mScl=new THREE.MeshStandardMaterial({color:0xf0ede6,roughness:.3}),SMZ=[-.1588,-.1605,-.1618,-.1628,-.1635,-.1638,-.164,-.1638,-.1635,-.1628,-.1618,-.1605,-.1588];
+const mEyeG=new THREE.MeshStandardMaterial({color:0x020202,roughness:.12,metalness:0}),mShine=new THREE.MeshBasicMaterial({color:0xffffff});
 const mNail=new THREE.MeshStandardMaterial({color:0x3c3632,roughness:.28,metalness:.05});
 const mEye=new THREE.MeshStandardMaterial({color:0x2a160a,roughness:.06});
 const mEyeW=new THREE.MeshStandardMaterial({color:0x2e2620,roughness:.3});
@@ -1390,9 +1395,9 @@ function modelData(name){const o=MODELS[name];if(o.D)return o.D;
   const acc=[0,0,0];for(let k=0;k<np;k++){const d=B[a+k]|B[a+np+k]<<8,c=k%3;acc[c]=(acc[c]+d)&65535;pos[k]=o.lo[c]+acc[c]/Q*o.ext[c]}
   const b0=a+np*2;let ai=0;for(let k=0;k<ni;k++){ai=(ai+(B[b0+k]|B[b0+ni+k]<<8))&65535;idx[k]=ai}
   // texture coordinates: a sphere or cylinder wrap, worked out from the shape
-  const uv=new Float32Array(n*2),U=o.uv;
+  const uv=new Float32Array(n*2),U=o.uv,backZ=/^[sb]/.test(name);
   for(let k=0;k<n;k++){const x=pos[k*3],y=pos[k*3+1],z=pos[k*3+2];
-    if(U[0]==='s'){const dx=x-U[1],dy=y-U[2],dz=z-U[3],r=Math.hypot(dx,dy,dz)||1e-9;uv[k*2]=Math.atan2(dx,dz)/(2*Math.PI)+.5;uv[k*2+1]=Math.acos(Math.max(-1,Math.min(1,dy/r)))/Math.PI}
+    if(U[0]==='s'){const dx=x-U[1],dy=y-U[2],dz=z-U[3],r=Math.hypot(dx,dy,dz)||1e-9;uv[k*2]=Math.atan2(dx,backZ?-dz:dz)/(2*Math.PI)+.5;uv[k*2+1]=Math.acos(Math.max(-1,Math.min(1,dy/r)))/Math.PI}
     else{uv[k*2]=Math.atan2(z,x)/(2*Math.PI)+.5;uv[k*2+1]=y/U[1]*3}}
   // skin weights: each point follows the four nearest bone segments, the closest one by far the most
   let si=null,sw=null;
@@ -1440,15 +1445,37 @@ function poseLimb(C,S,E,W,QW,sc){const b=C.bones;_hxv.set(1,0,0).applyQuaternion
 function curlLimb(C,side,ci,cm,th){const B=C.bones;B[3].rotation.z=side*ci;B[4].rotation.z=side*ci*1.3;B[6].rotation.z=side*cm;B[7].rotation.z=side*cm*1.3;
   B[9].rotation.set(-th*.55,0,side*(.12+th*.45));B[10].rotation.z=side*th*.8}
 function buildArm(A,side,mon,name,mats){
-  const limb=sculptLimb(name||(mon?'mArm':'sArm'),side,mats||(mon?MON_SK:[A.furSk,mCuteSk,mCuteSk,mCuteSk]));A.g.add(limb.mesh);
+  const limb=sculptLimb(name||(mon?'mArm':'sArm'),side,mats||(mon?MON_SK:[A.furSk,A.furSk,A.furSk,A.furSk]));A.g.add(limb.mesh);
   const hand=new THREE.Group();A.g.add(hand);let rigid=null;
   // a solid copy of the hand, only shown when the arm is torn off
-  if(!mon){rigid=new THREE.Mesh(handGeo(side<0),[A.fur,mCute,mCute,mCute]);rigid.visible=false;hand.add(rigid)}
+  if(!mon){rigid=new THREE.Mesh(handGeo(side<0),[A.fur,A.fur,A.fur,A.fur]);rigid.visible=false;hand.add(rigid)}
   if(!mon&&side>0){const band=new THREE.Mesh(new THREE.TorusGeometry(.054,.011,8,28),mBand);band.rotation.x=Math.PI/2;band.position.y=-.012;hand.add(band);
     box(.015,.02,.03,new THREE.MeshStandardMaterial({color:0x8a1d14,roughness:.6}),.064,-.012,0,hand)}
   return{side,limb,chain:limb,hand,rigid,tip:limb.bones[5],trig:0,grp:0,thumb:0,sp:new THREE.Vector3(),jS:new THREE.Vector3(),jE:new THREE.Vector3(),jW:new THREE.Vector3()};
 }
 // a copy of a material that can have up to four bullet tunnels cut through it (in the mesh's own space), with raw flesh around each hole
+const FACE_T=(()=>{const W=512,[c,g]=mk(W,W),X=x=>(x+.16)/.32*W,Y=y=>(.195-y)/.32*W,SK=(px,py)=>[(780-px)*.000345,(650-py)*.000345+.035];
+  const ft=furTex(true);g.drawImage(ft,0,0,W,W);
+  // pencil shading just inside the outline of the face, and round each eye
+  const f2=(x,y)=>{let d=Math.min(Math.hypot(x-.0716,y-.0488)-.0735,Math.hypot(x+.0716,y-.0488)-.0735);const sm=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b*(1-h)+a*h-k*h*(1-h)};
+    d=sm(d,(Math.hypot(x/.142,(y+.018)/.075)-1)*.075,.012);return sm(d,(Math.hypot(x/.126,(y+.06)/.048)-1)*.048,.012)};
+  const id=g.getImageData(0,0,W,W),D=id.data;for(let py=0;py<W;py++)for(let px=0;px<W;px++){const x=px/W*.32-.16,y=.195-py/W*.32,d=f2(x,y);let k=0;if(d<0&&d>-.012)k=Math.max(k,(1-(-d)/.012)*.55);
+      for(const ex of[.0716,-.0716]){const de=Math.hypot(x-ex,y-.0488)-.057;if(de>0&&de<.008)k=Math.max(k,(1-de/.008)*.6)}
+      if(k>0){const j=(py*W+px)*4;D[j]*=1-k;D[j+1]*=1-k;D[j+2]*=1-k}}
+  g.putImageData(id,0,0);
+  // the smile: a thin pencil line, a little lower in the middle, its right end curling up into the cheek
+  const pts=[[470,935],[560,952],[660,963],[770,968],[880,962],[980,950],[1045,936],[1062,926]].map(p=>SK(p[0],p[1]));
+  g.lineCap='round';g.lineJoin='round';for(const[lw,col]of[[6,'rgba(60,56,52,.35)'],[3.4,'rgba(34,32,30,.95)']]){g.lineWidth=lw;g.strokeStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+  // a soft shadow under the lip
+  {const[x0,y0]=SK(770,1000),gr=g.createRadialGradient(X(x0),Y(y0),2,X(x0),Y(y0),95);gr.addColorStop(0,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,W)}
+  // nostrils
+  for(const[px,py]of[[680,835],[820,840]]){const[x,y]=SK(px,py);g.fillStyle='rgba(24,22,20,.95)';g.beginPath();g.ellipse(X(x),Y(y),5,7,0,0,7);g.fill();g.fillStyle='rgba(120,116,110,.6)';g.beginPath();g.ellipse(X(x)+1.5,Y(y)-2,1.6,2.2,0,0,7);g.fill()}
+  return tex(c)})();
+const mFaceBase=new THREE.MeshStandardMaterial({map:FACE_T,bumpMap:furT,bumpScale:.02,color:0xbab8b2,roughness:.85});
+// the face material: the bullet-hole shader, plus the painted face projected flat onto the front of the head
+function faceHoleMat(){const m=holeMat(mFaceBase),pre=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{pre(sh,r);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','vec4 texelColor=texture2D(map,vec2((vObj.x+.16)/.32,(vObj.y+.125)/.32));texelColor=mapTexelToLinear(texelColor);diffuseColor*=texelColor;')};
+  m.customProgramCacheKey=()=>'hush-hole-face';return m}
 function holeMat(base){const m=base.clone(),U={hA:{value:[0,1,2,3].map(()=>new THREE.Vector3())},hB:{value:[0,1,2,3].map(()=>new THREE.Vector3())},hR:{value:[0,0,0,0]}};m.userData.H=U;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     sh.vertexShader='varying vec3 vObj;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position;');
@@ -1463,18 +1490,25 @@ function buildApe(withHead,ci){
   // a round, chubby little ape body (sculpted), fur takes the player's colour
   const hfT=holeMat(fur),hsT=holeMat(mCute);A.holeT=[hfT,hsT];A.furX=[hfT];
   {const[up,lo]=splitGeo('sBody',-.04);A.upper=new THREE.Mesh(up,[hfT,hsT,hsT,hsT]);torso.add(A.upper);A.lower=new THREE.Mesh(lo,[hfT,hsT,hsT,hsT]);torso.add(A.lower)}
-  if(withHead){const h=new THREE.Group();h.scale.setScalar(1.12);A.g.add(h);A.head=h;
+  if(withHead){const h=new THREE.Group();h.scale.setScalar(1.35);A.g.add(h);A.head=h;
     // big round head, ears, light face and huge glossy eyes
-    const hfH=holeMat(fur),hsH=holeMat(mCute);A.holeH=[hfH,hsH];A.furX.push(hfH);A.headMesh=new THREE.Mesh(modelGeo('sHead'),[hfH,hsH,hsH,hsH]);h.add(A.headMesh);
-    for(const s of[-1,1]){blob(.037,.039,.03,mEyeG,s*.06,.02,-.162,h);blob(.009,.01,.004,mShine,s*.049,.036,-.19,h);blob(.004,.004,.002,mShine,s*.066,.008,-.191,h)}
-    A.mouth=blob(.032,.008,.012,mPupil,0,-.103,-.2,h);addNeck(A,[0,.24,.01],[0,-.06,-.015],.145,.112,furSk);
+    const hfH=holeMat(fur),hsH=faceHoleMat();A.holeH=[hfH,hsH];A.furX.push(hfH);A.headMesh=new THREE.Mesh(modelGeo('sHead'),[hfH,hsH,hsH,hsH]);h.add(A.headMesh);
+    // big dark eyes sitting in their grey rims, each with a bright shine
+    // eyeballs in sockets: they look around; the shines stay put (they are the light, not part of the eye)
+    A.eyes=[];for(const[s,sh]of[[1,[[-.014,.012,.0085],[.006,-.016,.004]]],[-1,[[.004,.015,.0085],[.018,-.016,.004]]]]){
+      const sock=new THREE.Group(),n=new THREE.Vector3(s*.36,.084,-.929).normalize();sock.position.set(s*.0644,.0471,-.1354);sock.quaternion.setFromUnitVectors(_v.set(0,0,-1),n);h.add(sock);
+      const ball=new THREE.Group();sock.add(ball);ball.add(new THREE.Mesh(EYEB,mScl));ball.add(new THREE.Mesh(IRIS,mEyeG));
+      for(const[dx,dy,r]of sh){const z=-Math.sqrt(Math.max(0,.0545*.0545-dx*dx-dy*dy));blob(r,r,.002,mShine,dx,dy,z-.0005,sock)}
+      A.eyes.push({sock,ball,base:sock.position.clone(),n,q:new THREE.Quaternion(),tq:new THREE.Quaternion()})}
+    A.mouthO=blob(.072,.03,.012,mMouthIn,0,-.077,-.121,h);A.mouthO.visible=false;A.tk=0;A.gazeT=0;A.gazeP=new THREE.Vector3()
+addNeck(A,[0,.3,.0],[0,-.1,-.01],.15,.135,furSk);A.td=.47;
     const[c]=mk(256,64);A.tagC=c;A.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(c),transparent:true,depthWrite:false,fog:false}));A.tag.scale.set(.48,.12,1);A.g.add(A.tag)}
   A.arms={right:buildArm(A,1),left:buildArm(A,-1)};
   setApeLook(A,ci,'');A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});return A;
 }
 function setApeLook(A,ci,name){
-  A.fur.color.setHex(COLORS[ci]||COLORS[0]);A.furSk.color.setHex(COLORS[ci]||COLORS[0]);if(A.furX)for(const m of A.furX)m.color.setHex(COLORS[ci]||COLORS[0]);const key=ci+'|'+name;if(!A.tag||key===A.key)return;A.key=key;
-  const g=A.tagC.getContext('2d');g.clearRect(0,0,256,64);g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,10,240,44);g.fillStyle=hex6(COLORS[ci]||COLORS[0]);g.fillRect(8,10,12,44);
+  const ch=colHex(ci);A.fur.color.setHex(ch);A.furSk.color.setHex(ch);if(A.furX)for(const m of A.furX)m.color.setHex(ch);const key=ci+'|'+name;if(!A.tag||key===A.key)return;A.key=key;
+  const g=A.tagC.getContext('2d');g.clearRect(0,0,256,64);g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,10,240,44);g.fillStyle=hex6(colHex(ci));g.fillRect(8,10,12,44);
   g.font='30px "Special Elite", monospace';g.fillStyle='#e8eadf';g.textAlign='center';g.fillText(name,136,42,216);A.tag.material.map.needsUpdate=true;
 }
 function orient(mesh,a,b){dT.subVectors(b,a);const len=dT.length()||1e-3;mesh.position.copy(a);mesh.quaternion.setFromUnitVectors(UPV,dT.divideScalar(len));mesh.scale.set(1,len,1)}
@@ -1495,17 +1529,31 @@ function poseArm(A,R,S,H,dt,Rx,Rz){
 }
 const synthH={p:new THREE.Vector3(),q:new THREE.Quaternion(),trig:0,grp:0,thumb:0};
 // pose an ape: hp = head position, yw = facing, HL/HR = hands {p,q,trig,grp,thumb} or null; synth = make resting hands when a player has none
+// GILLA-style face: the louder you talk the wider your mouth opens (black inside) and the bigger your eyes grow and pop out;
+// the eyes look at whoever is nearest, and glance about when nobody is
+const _gz=new THREE.Vector3(),_gz2=new THREE.Vector3(),_gm=new THREE.Matrix4();
+function faceAnim(A,dt){const lv=A.talkLvl||0,k=Math.max(0,Math.min(1,(lv-.012)/.11));A.tk+=(k-A.tk)*Math.min(1,dt*(k>A.tk?22:9));const tk=A.tk;
+  A.mouthO.visible=tk>.04;if(A.mouthO.visible){A.mouthO.scale.set(.06+tk*.03,.004+tk*.036,.012);A.mouthO.position.y=-.077-tk*.012}
+  A.gazeT-=dt;if(A.gazeT<=0){A.gazeT=.6+Math.random()*2.2;let best=null,bd=7;A.head.getWorldPosition(_gz);
+    const cand=[];camera.getWorldPosition(_gz2);cand.push(_gz2.clone());for(const B of allApes())if(B!==A&&B.head&&B.g.visible)cand.push(B.head.position.clone());
+    for(const c of cand){const d=c.distanceTo(_gz);if(d>.3&&d<bd){bd=d;best=c}}
+    if(best&&Math.random()<.8)A.gazeP.copy(best);else{A.head.localToWorld(A.gazeP.set((Math.random()-.5)*1.6,(Math.random()-.5)*.8,-2))}}
+  for(const E of A.eyes){E.sock.scale.setScalar(1+tk*.55);E.sock.position.copy(E.base).addScaledVector(E.n,tk*.022);
+    // turn the eyeball toward the target, at most ~30 degrees
+    E.sock.updateMatrixWorld(true);_gz.copy(A.gazeP);E.sock.worldToLocal(_gz);_gz.normalize();if(_gz.z>-.5){_gz.z=-.5;_gz.normalize()}
+    E.tq.setFromUnitVectors(_v.set(0,0,-1),_gz);E.ball.quaternion.slerp(E.tq,Math.min(1,dt*14))}}
 function poseApe(A,hp,yw,dt,HL,HR,synth){
   let dy=yw-A.bodyYaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));A.bodyYaw+=dy*Math.min(1,dt*4);
   const c=Math.cos(A.bodyYaw),s=Math.sin(A.bodyYaw),Rx=c,Rz=-s,Fx=-s,Fz=-c,sw=A.sw||.22,sd=A.sd||.3,td=A.td||.5;
   A.torso.position.set(hp.x-Fx*.08,hp.y-td,hp.z-Fz*.08);A.torso.rotation.set(0,A.bodyYaw,0);
-  const cut=A.cut||{};if(A.head&&!cut.head){A.head.position.copy(hp);A.head.rotation.set(0,yw,0);if(A.tag)A.tag.position.set(hp.x,hp.y+.34,hp.z)}
+  const cut=A.cut||{};if(A.head&&!cut.head){A.head.position.copy(hp);A.head.rotation.set(0,yw,0);if(A.tag)A.tag.position.set(hp.x,hp.y+.44,hp.z);if(A.eyes)faceAnim(A,dt)}
   for(const k of['right','left']){if(cut[k])continue;const R=A.arms[k];let H=k==='right'?HR:HL;
     if(!H&&synth){synthH.p.set(hp.x+Rx*R.side*.3+Fx*.14,hp.y-.55,hp.z+Rz*R.side*.3+Fz*.14);synthH.q.setFromAxisAngle(UPV,yw);synthH.trig=synthH.grp=synthH.thumb=0;H=synthH}
-    const on=!!H;R.chain.mesh.visible=R.hand.visible=on;if(!on)continue;
+    const on=!!H;R.chain.mesh.visible=R.hand.visible=on;R.lastH=H;R.lastOn=on;if(!on)continue;
     sT.set(hp.x+Rx*R.side*sw-Fx*.03,hp.y-sd,hp.z+Rz*R.side*sw-Fz*.03);poseArm(A,R,sT,H,dt,Rx,Rz);
   }
   poseNeck(A);
+  (A.hp=A.hp||new THREE.Vector3()).copy(hp);A.posed=true;if(A.glb)hglbPose(A);
 }
 // a neck: skinned fur from inside the top of the body to inside the bottom of the head, so the head never floats.
 // b = point in the torso, t = point in the head (their own spaces), r0/r1 = radius at the body / at the head
@@ -1583,7 +1631,7 @@ const _mr={rp:new THREE.Vector3(),cp:new THREE.Vector3(),n:new THREE.Vector3(),v
 function mirrorFrame(dt){
   if(levelOf(pos.y)!==LOBBY_L||pos.x<61||Math.abs(pos.z-MIR.z)>14)return;
   const R=_mr;if(inVR)camera.getWorldPosition(R.hp);else R.hp.set(pos.x,pos.y+restH(),pos.z);
-  setApeLook(MIRA,myColor,'');wearCos(MIRA,myHat,myFace);spinCos(MIRA,dt);poseApe(MIRA,R.hp,yaw,dt,inVR?localHand('left'):null,inVR?localHand('right'):null,true);
+  MIRA.talkLvl=VC.lvl;setApeLook(MIRA,myColor,'');wearCos(MIRA,myHat,myFace);spinCos(MIRA,dt);poseApe(MIRA,R.hp,yaw,dt,inVR?localHand('left'):null,inVR?localHand('right'):null,true);
   const xc=renderer.xr.isPresenting?renderer.xr.getCamera(camera):null,cam=xc&&xc.cameras&&xc.cameras[0]?xc.cameras[0]:camera;
   MIR.mesh.updateMatrixWorld();R.rp.setFromMatrixPosition(MIR.mesh.matrixWorld);R.cp.setFromMatrixPosition(cam.matrixWorld);R.rot.extractRotation(MIR.mesh.matrixWorld);R.n.set(0,0,1).applyMatrix4(R.rot);
   R.view.subVectors(R.rp,R.cp);if(R.view.dot(R.n)>0)return;R.view.reflect(R.n).negate().add(R.rp);
@@ -1602,8 +1650,8 @@ function mirrorFrame(dt){
 const HQ={left:new THREE.Quaternion(),right:new THREE.Quaternion()};
 function localHand(k){const h=hands[k];if(!h||!h.grip)return null;h.grip.getWorldQuaternion(HQ[k]);return{p:h.last,q:HQ[k],trig:h.trigIn,grp:h.gripIn,thumb:h.thumbIn}}
 function drawPlayer(dt){
-  if(typeof MA!=='undefined'&&isMonLocal()){LA.g.visible=false;const B=monBody();for(const b of[MA,MAK[1],MAK[2],MAK[3],MAK[4]])b.g.visible=b===B&&inVR;camera.getWorldPosition(hw);poseApe(B,hw,yaw,dt,localHand('left'),localHand('right'),false);return}
-  if(typeof MA!=='undefined')for(const b of[MA,MAK[1],MAK[2],MAK[3],MAK[4]])b.g.visible=false;
+  if(typeof MA!=='undefined'&&isMonLocal()){LA.g.visible=false;const B=monBody();for(const b of[MA,...Object.values(MAK)])b.g.visible=b===B&&inVR;camera.getWorldPosition(hw);poseApe(B,hw,yaw,dt,localHand('left'),localHand('right'),false);return}
+  if(typeof MA!=='undefined')for(const b of[MA,...Object.values(MAK)])b.g.visible=false;
   if(LA.tear){updateTear(LA,dt);return}camera.getWorldPosition(hw);poseApe(LA,hw,yaw,dt,localHand('left'),localHand('right'),false)}
 
 /* ---------- gore: torn pieces, bone, flesh strings, blood spray, splats ---------- */
@@ -2072,8 +2120,19 @@ const M={x:0,y:0,z:0,lift:0,h:0,state:'wander',target:null,pts:[],idx:0,ph:0,hea
   const k=1.22;M.tailSk=skinnedTube([.44*k,.42*k,.4*k],u=>(.34-.27*u)*k*(1+.12*Math.sin(u*11)),mSkinSk,20,8);scene.add(M.tailSk.mesh);
 }
 const MX=new THREE.Vector3(),MJ=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],TJ=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
+// a Hollow hand hanging down by its side (or reaching for you when it hunts)
+const HHAND={left:{p:new THREE.Vector3(),q:new THREE.Quaternion(),trig:.3,grp:.3,thumb:.2},right:{p:new THREE.Vector3(),q:new THREE.Quaternion(),trig:.3,grp:.3,thumb:.2}};
+function hollowHand(B,sd,x,y,z,yw,ph=0,reach=0){const H=HHAND[sd>0?'right':'left'],c=Math.cos(yw),s2=Math.sin(yw),fx=-s2,fz=-c,rx=c,rz=-s2,sw=Math.sin(ph+(sd>0?0:Math.PI))*.35;
+  H.p.set(x+rx*sd*.55+fx*(sw+reach*1.1),y+(HGLB.ok?.62:.12)+reach*1.2,z+rz*sd*.55+fz*(sw+reach*1.1));H.q.setFromAxisAngle(UPV,yw);H.q.multiply(_q.setFromAxisAngle(_v.set(1,0,0),Math.PI*(1-reach*.5)));
+  return{p:H.p.clone(),q:H.q.clone(),trig:.35,grp:.35,thumb:.2,ai:1}}
+let HB=null;
+M.g.traverse(o=>{if(o.isMesh)o.visible=false});
 function skinMonster(){
-  const vis=M.g.visible;M.tailSk.mesh.visible=vis;M.neckSk.mesh.visible=vis;
+  const vis=M.g.visible;if(!HB){if(!vis)return;HB=buildBrute(0,true)}HB.g.visible=vis;M.tailSk.mesh.visible=false;M.neckSk.mesh.visible=false;for(const c of M.armSk)c.mesh.visible=false;
+  if(vis){const agg=M.state==='chase'||M.state==='hunt'||M.state==='rip',yw=M.h+Math.PI,hp=_w5.set(M.x,M.y+2.05+M.lift,M.z);
+    HB.bodyYaw=yw;poseApe(HB,hp,yw,.033,hollowHand(HB,-1,M.x,M.y+M.lift,M.z,yw,M.ph,agg?.45:0),hollowHand(HB,1,M.x,M.y+M.lift,M.z,yw,M.ph,agg?.45:0),false);
+    HB.head.rotation.x=M.head.rotation.x*.6;HB.head.rotation.z=M.head.rotation.z*.6}
+  return;M.tailSk.mesh.visible=vis;M.neckSk.mesh.visible=vis;
   if(vis){M.g.updateMatrixWorld(true);M.body.localToWorld(_nk[0].set(0,.8,.38));M.head.localToWorld(_nk[2].set(0,-.14,-.04));_nk[1].lerpVectors(_nk[0],_nk[2],.5);_nk[1].y+=.04;poseChain(M.neckSk,_nk)}
   if(!vis){for(const c of M.armSk)c.mesh.visible=false;return}
   M.g.updateMatrixWorld(true);MX.set(-1,0,0).transformDirection(M.body.matrixWorld);
@@ -2171,7 +2230,7 @@ function animMonster(dt,moving){
 
 /* ---------- the lobby terminal ---------- */
 const TERM={x:48,y:LY[LOBBY_L],z:12.05,keys:[],meshes:[],mode:'code',codeIn:'',aim:null,c:null,tex:null,blink:0};
-let myName='APE'+(100+Math.random()*900|0),myColor=0;
+let myName='APE'+(100+Math.random()*900|0),myColor=432;try{const c=localStorage.getItem('hush-rgb');if(c!==null)myColor=Math.max(0,Math.min(999,c|0))}catch(e){}
 {
   const l=LOBBY_L,{x,y,z}=TERM,g=new THREE.Group();G[l].add(g);
   box(1.6,.32,1.06,mLocker,x,y+.16,z+.53,g);colliders.push({l,h:.32,x0:x-.82,x1:x+.82,z0:z,z1:z+.22},{l,h:.2,x0:x-.82,x1:x+.82,z0:z+.22,z1:z+1.08});
@@ -2181,10 +2240,10 @@ let myName='APE'+(100+Math.random()*900|0),myColor=0;
   const[c]=mk(512,384);TERM.c=c;TERM.tex=tex(c);
   const scr=new THREE.Mesh(new THREE.PlaneGeometry(.52,.39),new THREE.MeshBasicMaterial({map:TERM.tex,toneMapped:false}));scr.position.set(x,y+.99,z+.422);g.add(scr);
   const U=.09,L1=s=>s.split('').map(ch=>[ch,1]);
-  const ROWS=[MAPS.map((M,i)=>['V'+i,MAPS.length>4?1.72:2.9,M.short]),[['CODE',2.4],['NAME',2.4],['COLOR',2.4],['MIC',2]],[...L1('1234567890'),['BACKSPACE',2.4]],L1('QWERTYUIOP'),L1('ASDFGHJKL'),[...L1('ZXCVBNM'),['SPACE',3]],COLORS.map((c,i)=>['#'+i,1]),[['JOIN',2.3],['LEAVE',2.3],['SANDBOX',2.6],['BEGIN GAME',4]]];
+  const ROWS=[MAPS.map((M,i)=>['V'+i,MAPS.length>4?1.72:2.9,M.short]),[['CODE',2.4],['NAME',2.4],['COLOR',2.4],['MIC',2]],[...L1('1234567890'),['BACKSPACE',2.4]],L1('QWERTYUIOP'),L1('ASDFGHJKL'),[...L1('ZXCVBNM'),['SPACE',3]],[['CR',3.4,'RED'],['CG',3.4,'GREEN'],['CB',3.4,'BLUE']],[['JOIN',2.3],['LEAVE',2.3],['SANDBOX',2.6],['BEGIN GAME',4]]];
   ROWS.forEach((row,ri)=>{const units=row.reduce((a,k)=>a+k[1],0);let cx=x-units*U/2;const kz=z+.26+ri*.092;
     row.forEach(([id,w,label])=>{const kw=w*U-.008,kx=cx+w*U/2;cx+=w*U;const col=id[0]==='#';
-      const m=new THREE.MeshStandardMaterial({color:col?COLORS[+id.slice(1)]:0xffffff,roughness:.6,emissive:0x000000});
+      const m=new THREE.MeshStandardMaterial({color:id==='CR'?0xff9a9a:id==='CG'?0x9aff9a:id==='CB'?0x9ab0ff:0xffffff,roughness:.6,emissive:0x000000});
       const mesh=box(kw,.024,.08,m,kx,y+.362,kz,g);const K={id,label,mesh,mat:m,col,x0:kx-kw/2,x1:kx+kw/2,z0:kz-.04,z1:kz+.04,top:y+.373,by:y+.362,down:0,touch:{left:false,right:false}};
       mesh.userData.K=K;TERM.keys.push(K);TERM.meshes.push(mesh)})});
 }
@@ -2192,7 +2251,8 @@ function termLabels(){for(const K of TERM.keys){if(K.col)continue;const[c,g]=mk(
   const txt=K.label||K.id;g.font=(txt.length>2?'20px':'34px')+' "Special Elite", monospace';g.textAlign='center';g.textBaseline='middle';
   if(K.id==='BACKSPACE'){g.font='19px "Special Elite", monospace';g.fillText('BACKSPACE',70,34,100);g.strokeStyle='#16180f';g.lineWidth=3;g.beginPath();g.moveTo(16,34);g.lineTo(6,34);g.moveTo(11,28);g.lineTo(5,34);g.lineTo(11,40);g.stroke()}else{if(K.id[0]==='V'){g.fillStyle=myVote===+K.id.slice(1)?'#2e6a3a':'#16180f'}g.fillText(txt,64,34,120)}
   if(K.mat.map)K.mat.map.dispose();K.mat.map=tex(c);K.mat.needsUpdate=true}}
-termLabels();
+function colLabels(){const v=cRGB(myColor);for(const K of TERM.keys){if(K.id==='CR')K.label='RED '+v[0];if(K.id==='CG')K.label='GREEN '+v[1];if(K.id==='CB')K.label='BLUE '+v[2]}termLabels()}
+colLabels();
 function termDraw(){
   if(!TERM.c)return;const g=TERM.c.getContext('2d'),W=512,Hh=384;g.fillStyle='#03140a';g.fillRect(0,0,W,Hh);g.textAlign='left';
   let y=36;const line=(s,col)=>{g.fillStyle=col||'#7dff9a';g.fillText(s,18,y,476);y+=27};
@@ -2200,13 +2260,13 @@ function termDraw(){
   const cur=Math.floor(t*2)%2?'_':' ',sel=m=>TERM.mode===m?'> ':'  ';
   line(sel('code')+'ROOM CODE : '+TERM.codeIn+(TERM.mode==='code'?cur:''));
   line(sel('name')+'NAME      : '+myName+(TERM.mode==='name'?cur:''));
-  line(sel('color')+'COLOUR    : '+COLOR_NAMES[myColor]);g.fillStyle=hex6(COLORS[myColor]);g.fillRect(330,y-45,34,18);
+  {const[r,g2,b]=cRGB(myColor),cs=TERM.mode==='color'?['R','G','B'][TERM.ch||0]:'';line(sel('color')+'COLOUR    : R'+r+' G'+g2+' B'+b+(cs?'  (type 0-9 for '+cs+')':''));g.fillStyle=hex6(colHex(myColor));g.fillRect(400,y-45,34,18)}
   line('  MAP VOTE  : '+(myVote<0?'any':MAPS[myVote].short));
   line('  MIC       : '+micState()+(VC.lvl>.045?'  ((( talking )))':''));
   y+=4;g.font='18px "Special Elite", monospace';
   const words=MP.status.split(' ');let ln='';for(const w of words){if((ln+' '+w).length>44){line(ln.trim(),'#e8d27a');ln=''}ln+=' '+w}if(ln.trim())line(ln.trim(),'#e8d27a');
   if(MP.peer){const list=[{name:myName+' (you)',color:myColor},...[...MP.players.values()].map(P=>({name:P.name,color:P.color,ping:P.ping}))];
-    line('PLAYERS ('+list.length+'):','#c2ffd0');for(const P of list.slice(0,4)){g.fillStyle=hex6(COLORS[P.color]||COLORS[0]);g.fillRect(24,y-15,12,12);line('   '+P.name+(P.ping?'  '+P.ping+' ms':''))}}
+    line('PLAYERS ('+list.length+'):','#c2ffd0');for(const P of list.slice(0,4)){g.fillStyle=hex6(colHex(P.color));g.fillRect(24,y-15,12,12);line('   '+P.name+(P.ping?'  '+P.ping+' ms':''))}}
   y=Hh-40;line('Alone: the creature hunts you. 2+: you take turns','#58b86e');line('being the creature. Most votes picks the map.','#58b86e');
   for(let yy=0;yy<Hh;yy+=3){g.fillStyle='rgba(0,0,0,.2)';g.fillRect(0,yy,W,1)}
   TERM.tex.needsUpdate=true;boardDraw();
@@ -2244,7 +2304,8 @@ function termPress(K){
   if(id==='CODE'||id==='NAME'||id==='COLOR')TERM.mode=id.toLowerCase();
   else if(id==='BACKSPACE'){if(M2==='code')TERM.codeIn=TERM.codeIn.slice(0,-1);else if(M2==='name'){myName=myName.slice(0,-1);profileChanged()}}
   else if(id==='SPACE'){if(M2==='name'&&myName.length<12){myName+=' ';profileChanged()}}
-  else if(K.col){myColor=+id.slice(1);TERM.mode='color';if(myRole!=='monster')setApeLook(LA,myColor,'');profileChanged()}
+  else if(id==='CR'||id==='CG'||id==='CB'){TERM.mode='color';TERM.ch=id==='CR'?0:id==='CG'?1:2}
+  else if(M2==='color'&&/^[0-9]$/.test(id)){const v=cRGB(myColor);v[TERM.ch||0]=+id;myColor=v[0]*100+v[1]*10+v[2];try{localStorage.setItem('hush-rgb',myColor)}catch(e){}colLabels();if(myRole!=='monster')setApeLook(LA,myColor,'');profileChanged()}
   else if(id==='JOIN'){if(TERM.codeIn.length<3)mpStatus('Room codes need at least 3 letters or numbers.');else mpJoin(TERM.codeIn)}
   else if(id==='LEAVE'){if(MP.peer)mpLeave(false);else mpStatus('You are not in a room.')}
   else if(id==='BEGIN GAME')beginPressed();
@@ -2344,7 +2405,7 @@ function mpRecv(m,c){
   if(!MP.host)MP.hostSeen=t;
   if(MP.host){m.from=c.peer;{const Q=MP.players.get(c.peer);if(Q)Q.seen=t}
     if(m.t==='pong'){const Q=MP.players.get(c.peer);if(Q)Q.ping=Math.max(0,Math.round(performance.now()-m.ts));return}
-    if(m.t==='hello'||m.t==='prof'){const P=getPlayer(c.peer);P.seen=t;P.name=cleanName(m.name);P.color=Math.max(0,Math.min(9,m.color|0));P.vote=voteOf(m.vote);P.hat=cosOf(m.hat,HATS);P.face=cosOf(m.face,FACES);P.mon=Math.max(0,Math.min(3,m.mon|0));setApeLook(P.ape,P.color,P.name);mpRoster();return}
+    if(m.t==='hello'||m.t==='prof'){const P=getPlayer(c.peer);P.seen=t;P.name=cleanName(m.name);P.color=Math.max(0,Math.min(999,m.color|0));P.vote=voteOf(m.vote);P.hat=cosOf(m.hat,HATS);P.face=cosOf(m.face,FACES);P.mon=Math.max(0,Math.min(3,m.mon|0));setApeLook(P.ape,P.color,P.name);mpRoster();return}
     if(m.t==='begin'){if(game==='lobby')hostStart();return}
     mpBroadcast(m,c.peer);
   }
@@ -2352,7 +2413,7 @@ function mpRecv(m,c){
 }
 function handle(m){
   switch(m.t){
-    case 'roster':{const ids=new Set();for(const r of m.list||[]){if(r.id===MP.id)continue;ids.add(r.id);const P=getPlayer(r.id);P.name=cleanName(r.name);P.color=Math.max(0,Math.min(9,r.color|0));P.vote=voteOf(r.vote);P.hat=cosOf(r.hat,HATS);P.face=cosOf(r.face,FACES);P.mon=Math.max(0,Math.min(3,r.mon|0));setApeLook(P.ape,P.color,P.name)}ROT.next=m.next||'';
+    case 'roster':{const ids=new Set();for(const r of m.list||[]){if(r.id===MP.id)continue;ids.add(r.id);const P=getPlayer(r.id);P.name=cleanName(r.name);P.color=Math.max(0,Math.min(999,r.color|0));P.vote=voteOf(r.vote);P.hat=cosOf(r.hat,HATS);P.face=cosOf(r.face,FACES);P.mon=Math.max(0,Math.min(3,r.mon|0));setApeLook(P.ape,P.color,P.name)}ROT.next=m.next||'';
       for(const[id,P]of MP.players)if(!ids.has(id)){vcHang(id);removeAvatar(P);MP.players.delete(id)}vcCallAll();termDraw();break}
     case 'ping':if(MP.hostConn&&MP.hostConn.open)try{MP.hostConn.send({t:'pong',ts:m.ts})}catch(e){}if(m.pings){for(const id in m.pings){const Q=MP.players.get(id);if(Q)Q.ping=m.pings[id]}MP.myPing=m.pings[MP.id]}break;
     case 'bye':{vcHang(m.id);const P=MP.players.get(m.id);if(P){removeAvatar(P);MP.players.delete(m.id)}termDraw();break}
@@ -2405,7 +2466,7 @@ function mpTick(){
 const shW={left:new THREE.Vector3(),right:new THREE.Vector3()},rmR=new THREE.Vector3(),_fw1=new THREE.Vector3(),_fw2=new THREE.Vector3();
 function driveRemoteMonster(dt){
   const P=MP.players.get(monsterId);for(const k in RBK)RBK[k].g.visible=false;if(!P||!P.init||monKind!==4)drawRope(ROPE2,LOOPM[1],_fw1,_fw1,false);if(!P||!P.init){M.g.visible=false;RM.g.visible=false;return}
-  if(monKind){M.g.visible=false;RM.g.visible=false;const B=RBK[monKind],kk=Math.min(1,dt*12),s=P.st||{};B.g.visible=true;
+  {M.g.visible=false;RM.g.visible=false;const B=RBK[monKind],kk=Math.min(1,dt*12),s=P.st||{};B.g.visible=true;
     poseApe(B,P.hp,P.yaw,dt,remoteHand(P,'left',s.L,kk),remoteHand(P,'right',s.R,kk),true);
     if(monKind===3&&s.fl){B.gun.muzzle.getWorldPosition(_fw1);_fw2.set(0,1,0).applyQuaternion(B.arms.right.hand.quaternion);flameFrom(_fw1,_fw2,dt)}
     if(monKind===2&&s.sh&&s.sh!==P.lastShot){P.lastShot=s.sh;B.gun.muzzle.getWorldPosition(_fw1);muzzleFlash(_fw1)}
@@ -2458,7 +2519,7 @@ function vcFrame(dt){
     VC.talkT-=dt;if(VC.lvl>.045&&VC.talkT<=0&&game==='play'&&!soloAI&&myRole==='survivor'&&mpOn()){VC.talkT=.5;mpSend({t:'noise',x:+pos.x.toFixed(2),y:+pos.y.toFixed(2),z:+pos.z.toFixed(2),r:7})}}
   else VC.lvl=0;
   for(const[id,n]of VC.nodes){const P=MP.players.get(id);if(!P){vcDetach(id);continue}
-    n.lvl+=(rms(n.an,n.buf)-n.lvl)*Math.min(1,dt*12);
+    n.lvl+=(rms(n.an,n.buf)-n.lvl)*Math.min(1,dt*12);if(P.ape)P.ape.talkLvl=n.lvl;
     const mon=game==='play'&&!soloAI&&id===monsterId;
     if(mon!==n.mon){n.mon=mon;n.ws.curve=mon?VC.growl:null;n.lp.frequency.value=mon?1400:7000}
     if(mon&&M.g.visible)M.head.getWorldPosition(vcHead);else vcHead.copy(P.hp);setP(n.pan,vcHead.x,vcHead.y,vcHead.z);
@@ -2497,7 +2558,26 @@ const bladeT=(()=>{const r=rng(305),[c,g]=mk(64,256),gr=g.createLinearGradient(0
 const mBladeM=new THREE.MeshStandardMaterial({map:bladeT,metalness:.85,roughness:.3}),mGunM=M_(0x2a2c2e,.42,.85),mGunR=M_(0x4a3a2a,.6,.6),mBrassC=M_(0xb08a3a,.35,.9),mLensR=M_(0x300000,.1,.2,{emissive:0xff2010,emissiveIntensity:1.4}),
   mGoggle=M_(0x301a06,.1,.2,{emissive:0xff7a20,emissiveIntensity:.6,transparent:true,opacity:.85}),mPilot=new THREE.MeshBasicMaterial({color:0x6ab0ff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),mRubber=M_(0x1e211c,.75,.1);
 const mkMats=(fur,skin,mask)=>{const raw=mRaw,b=mBone,a=[fur,skin,raw,b,mask||mRubber,mDark],sk=a.map(m=>{const c=m.clone();c.skinning=true;return c});const cl=(()=>{const c=mClaw.clone();c.skinning=true;return c})();return{a,sk,claw:[sk[0],sk[1],cl,sk[5],sk[4]]}};
-const MK={1:mkMats(M_(0x4a3830,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x8a6458,.6)),
+// pencil-shaded paint projected flat onto a model from the front (object space x,y): the sketch's shading and blood
+function paintMat(c,x0,x1,y0,y1,skin){const pt=tex(c);pt.wrapS=pt.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshStandardMaterial({map:pt,roughness:.92,bumpMap:furT,bumpScale:.015});m.skinning=!!skin;
+  m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vOP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
+    sh.fragmentShader='varying vec3 vOP;\n'+sh.fragmentShader.replace('#include <map_fragment>',`vec4 texelColor=texture2D(map,vec2((vOP.x-(${x0.toFixed(3)}))/${(x1-x0).toFixed(3)},(vOP.y-(${y0.toFixed(3)}))/${(y1-y0).toFixed(3)}));texelColor=mapTexelToLinear(texelColor);diffuseColor*=texelColor;`)};
+  m.customProgramCacheKey=()=>'paint'+x0+x1+y0+y1+(skin?'s':'');return m}
+// pale paper-white skin with soft pencil hatching; red pencil where (wx,wy,wr) blobs say, more where 'grad' says
+function pencilCanvas(x0,x1,y0,y1,reds,grad){const W=512,[c,g]=mk(W,W),r=rng(77),X=x=>(x-x0)/(x1-x0)*W,Y=y=>(y1-y)/(y1-y0)*W;g.fillStyle='#e8e4dc';g.fillRect(0,0,W,W);
+  for(let i=0;i<5000;i++){const x=r()*W,y=r()*W,l=6+r()*14;g.strokeStyle=`rgba(110,106,100,${.04+r()*.08})`;g.lineWidth=.8;g.beginPath();g.moveTo(x,y);g.lineTo(x+l*.5,y-l);g.stroke()}
+  for(let i=0;i<60;i++)stain(g,r()*W,r()*W,10+r()*40,'rgba(150,146,140,',.12);
+  const red=(px,py,rad,a)=>{for(let i=0;i<rad*9;i++){const an=r()*6.28,d=Math.sqrt(r())*rad,x=px+Math.cos(an)*d,y=py+Math.sin(an)*d,l=4+r()*10;g.strokeStyle=`rgba(${190+r()*40|0},${40+r()*40|0},${40+r()*30|0},${a*(1-d/rad)*(.5+r()*.5)})`;g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(x+l*.4,y-l);g.stroke()}};
+  for(const[wx,wy,wr,a]of reds)red(X(wx),Y(wy),wr/(x1-x0)*W,a);
+  if(grad)for(let py=0;py<W;py+=3){const y=y1-py/W*(y1-y0),k=grad(y);if(k<=0)continue;for(let i=0;i<k*18;i++)red(r()*W,py,12,.5*k)}
+  return c}
+const HOL={
+  head:pencilCanvas(-.22,.22,-.32,.32,[[.12,0,.06,.55],[.09,-.07,.05,.45],[-.04,-.16,.06,.55],[.07,-.2,.04,.4],[-.11,-.02,.04,.35]]),
+  body:pencilCanvas(-.6,.6,-.82,.62,[[.0,-.25,.25,.5],[.15,-.35,.15,.45],[-.12,-.45,.14,.5]],y=>y<.0?Math.min(1,-y*1.6):0),
+  arm:pencilCanvas(-.25,.25,0,2.2,[],y=>y>1.05?Math.min(1,(y-1.05)*1.6):0)};
+const MKH=(()=>{const pb=paintMat(HOL.body,-.6,.6,-.82,.62),ph=paintMat(HOL.head,-.22,.22,-.32,.32),pa=paintMat(HOL.arm,-.25,.25,0,2.2,true),sk=m=>{const c=m.clone();c.skinning=true;return c},dk=sk(mDark);
+  return{a:[pb,pb,mRaw,mBone,pb,mDark],h:[ph,ph,mRaw,mBone,ph,mDark],sk:[pa,pa,sk(mRaw),sk(mBone),pa,dk],claw:[pa,pa,sk(mClaw),dk,pa],neckM:paintMat(HOL.body,-.6,.6,-.82,.62,true)}})();
+const MK={0:MKH,1:mkMats(M_(0x4a3830,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x8a6458,.6)),
           2:mkMats(M_(0x3c3a32,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x7a6656,.6)),
           3:mkMats(M_(0x5a2a1e,.85,0,{map:burnT}),M_(0xa06050,.5,0,{map:burnT,bumpMap:burnT,bumpScale:.02})),
           4:mkMats(M_(0x3a3028,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x8a6a5e,.6),mRope)};
@@ -2536,14 +2616,51 @@ function flamer(){const g=new THREE.Group();cyl(.075,.085,.76,mGunR,0,.4,0,g,16)
   const hose=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.06,.12,.06),new THREE.Vector3(.14,-.1,.14),new THREE.Vector3(.08,-.45,.18),new THREE.Vector3(0,-.85,.2)]),16,.022,6),mRubber);g.add(hose);
   g.muzzle=anchor2(g,0,.92,0);g.pilot=pl;return g}
 // the new monsters are huge, ruined survivor apes; withHead for the copy other players see
+/* ---------- the sculpted Hollow: assets/extra/hollow_full.glb (made in Blender from the sketch) ----------
+   Six parts: torso, head (hunched over the chest), two arms that pivot at the shoulders and two chubby clawed hands
+   that pivot at the wrists. If the file isn't there (offline copies) the built-in Hollow is used instead. */
+const HGLB={ok:false,parts:null,list:[]},HGS=.232,DOWNV=new THREE.Vector3(0,-1,0),QHX=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2),
+  _hs=new THREE.Vector3(),_hd=new THREE.Vector3(),_hl=new THREE.Vector3(),_hw2=new THREE.Vector3(),_hq=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hq3=new THREE.Quaternion();
+function hglbLoad(){const pre=window.HUSH_ASSETS&&HUSH_ASSETS.models&&HUSH_ASSETS.models['x:hollow_full'];if(pre){hglbUse({scene:pre});return}
+  if(!THREE.GLTFLoader||location.protocol==='file:')return;new THREE.GLTFLoader().load('assets/extra/hollow_full.glb',hglbUse,undefined,()=>{})}
+function hglbUse(g){try{
+    const root=g.scene;root.updateMatrixWorld(true);const find=n=>{let r=null;root.traverse(o=>{if(!r&&o.name&&o.name.replace(/[._]\d+$/,'').startsWith(n))r=o});return r};
+    // the file is Blender's Z-up turned glTF Y-up and faces +Z: turn it to face -Z like everything in the game, and put the eyes at the origin
+    const MC=new THREE.Matrix4().makeRotationY(Math.PI),eye=new THREE.Vector3(0,3.16,-1.92);   // the Hollow_Eye point from Blender (0,-1.92,3.16), turned
+    const toLocal=p=>p.clone().applyMatrix4(MC).sub(eye).multiplyScalar(HGS);
+    const part=(n,pivot,q)=>{const o=find(n);if(!o||!o.isMesh)throw n;const gq=o.geometry.clone();gq.applyMatrix4(o.matrixWorld);gq.applyMatrix4(MC);
+      gq.translate(-eye.x,-eye.y,-eye.z);gq.scale(HGS,HGS,HGS);if(pivot)gq.translate(-pivot.x,-pivot.y,-pivot.z);if(q)gq.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));gq.computeBoundingSphere();
+      const m=o.material;m.metalness=0;if(m.map)m.map.anisotropy=4;return{g:gq,m}};
+    const piv=n=>toLocal(find(n).getWorldPosition(new THREE.Vector3()));
+    const P={torso:part('Hollow_Torso_game'),head:part('Hollow_Head_game'),arm:{},hand:{}};
+    for(const[k,s]of[['right','R'],['left','L']]){const sh=piv('Hollow_Arm_'+s+'_game'),wr=piv('Hollow_Hand_'+s+'_game'),ax=wr.clone().sub(sh),L0=ax.length();ax.normalize();
+      P.arm[k]={...part('Hollow_Arm_'+s+'_game',sh,new THREE.Quaternion().setFromUnitVectors(ax,DOWNV)),sh,L0};P.hand[k]=part('Hollow_Hand_'+s+'_game',wr)}
+    HGLB.parts=P;HGLB.ok=true;for(const A of HGLB.list)hglbAttach(A)}catch(e){console.warn('HUSH: Hollow model not used',e)}}
+function hglbAttach(A){if(A.glb||!HGLB.ok)return;const P=HGLB.parts,mesh=(p,parent)=>{const m=new THREE.Mesh(p.g,p.m);m.castShadow=true;parent.add(m);return m};
+  for(const c of A.torso.children)if(c.isMesh)c.visible=false;mesh(P.torso,A.torso);
+  if(A.head){for(const c of A.head.children)if(c.isMesh)c.visible=false;A.head.scale.setScalar(1);mesh(P.head,A.head)}
+  if(A.neck&&A.neck.C)A.neck.C.mesh.visible=false;A.neck=null;A.glb={};
+  for(const k of['right','left']){const ag=new THREE.Group(),hg=new THREE.Group();mesh(P.arm[k],ag);mesh(P.hand[k],hg);A.g.add(ag);A.g.add(hg);
+    ag.visible=hg.visible=false;A.glb[k]={ag,hg,sh:P.arm[k].sh,L0:P.arm[k].L0};A.arms[k].limb.mesh.visible=false}
+  if(A.posed)hglbPose(A)}
+// arms: rigid from the shoulder, aimed at the hand and stretched a little; hands follow the controller in VR, the arm otherwise
+function hglbPose(A){const G=A.glb,cut=A.cut||{};A.torso.position.copy(A.hp);A.torso.updateMatrixWorld(true);
+  for(const k of['right','left']){const R=A.arms[k],g=G[k];R.limb.mesh.visible=false;const on=!cut[k]&&!!R.lastOn;g.ag.visible=g.hg.visible=on;if(!on)continue;
+    const sW=A.torso.localToWorld(_hs.copy(g.sh));_hd.subVectors(R.jW,sW);const L=_hd.length();if(L<1e-4)_hd.set(0,-1,0);else _hd.multiplyScalar(1/L);
+    const kk=Math.max(.72,Math.min(1.35,L/g.L0));_hq.setFromAxisAngle(UPV,A.bodyYaw);_hq2.copy(_hq).invert();_hl.copy(_hd).applyQuaternion(_hq2);
+    _hq3.setFromUnitVectors(DOWNV,_hl);g.ag.quaternion.copy(_hq).multiply(_hq3);g.ag.position.copy(sW);g.ag.scale.set(1,kk,1);
+    g.hg.position.copy(sW).addScaledVector(_hd,g.L0*kk);const H=R.lastH;
+    if(H&&!H.ai&&H!==synthH)g.hg.quaternion.copy(H.q).multiply(QHX);else g.hg.quaternion.copy(g.ag.quaternion)}}
+hglbLoad();
 function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K.a[0],tear:null,bodyYaw:0,head:null,tag:null,mon:true,sw:.34,sd:.3,td:.62,kind,blades:[]};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;torso.add(new THREE.Mesh(modelGeo('bBody'+kind),K.a));
-  if(withHead){const h=new THREE.Group();A.g.add(h);A.head=h;h.add(new THREE.Mesh(modelGeo('bHead'+kind),K.a));
+  if(kind===0)A.td=.45;
+  if(withHead){const h=new THREE.Group();A.g.add(h);A.head=h;h.add(new THREE.Mesh(modelGeo('bHead'+kind),K.h||K.a));if(kind===0)h.scale.setScalar(1.22);
     if(!K.neckM){K.neckM=K.a[0].clone();K.neckM.skinning=true}A.neckMat=K.neckM;addNeck(A,[0,.3,.05],[0,-.16,-.03],.22,.18,K.neckM);
     if(kind===1){const fs=sword(.86,.13);fs.position.set(0,.19,-.2);fs.quaternion.setFromUnitVectors(UPV,_v.set(0,.5,-.87).normalize());h.add(fs);A.blades.push(fs)}
     if(kind===2){const sc=cyl(.048,.056,.12,mGunM,-.095,.04,-.26,h,14);sc.rotation.x=Math.PI/2;const ln=cyl(.038,.038,.01,mLensR,-.095,.04,-.322,h,14);ln.rotation.x=Math.PI/2;for(let i=0;i<3;i++){const sw=box(.02,.012,.06,mGunR,-.05+i*.01,.1-i*.035,-.24,h);sw.rotation.z=.6}}
     if(kind===3){for(const sd of[-1,1]){const f=cyl(.07,.07,.11,mRubber,sd*.16,-.21,-.36,h,14);f.rotation.set(Math.PI/2,0,sd*.5);const gl=cyl(.052,.052,.01,mGoggle,sd*.095,.05,-.372,h,18);gl.rotation.x=Math.PI/2}}}
-  const right=kind===4?'bArmRS':'bArmS',left=kind===4?'bArmR':kind===1?'bArmS':'bArmC',st=n=>n==='bArmS'||n==='bArmRS';
+  const right=kind===0?'hArm':kind===4?'bArmRS':'bArmS',left=kind===0?'hArm':kind===4?'bArmR':kind===1?'bArmS':'bArmC',st=n=>n==='bArmS'||n==='bArmRS';if(kind===0){A.sw=.36;A.sd=.18}
   A.arms={right:buildArm(A,1,true,right,st(right)?K.sk:K.claw),left:buildArm(A,-1,true,left,st(left)?K.sk:K.claw)};
   if(kind===1)for(const k of['right','left']){const sw=sword(1.15,.17);sw.position.y=.05;A.arms[k].hand.add(sw);A.blades.push(sw)}
   if(kind===2){A.gun=gun();A.gun.position.y=.04;A.arms.right.hand.add(A.gun);
@@ -2555,8 +2672,8 @@ function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K
   if(kind===3){A.gun=flamer();A.gun.position.y=.04;A.arms.right.hand.add(A.gun);
     for(const sd of[-1,1]){cyl(.11,.11,.62,mGunR,sd*.14,.12,.37,torso,16);blob(.11,.05,.11,mGunM,sd*.14,.43,.37,torso);blob(.11,.05,.11,mGunM,sd*.14,-.19,.37,torso)}
     box(.6,.05,.04,mRubber,0,.25,.47,torso);box(.6,.05,.04,mRubber,0,0,.47,torso)}
-  A.g.visible=false;A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});return A}
-const MAK={1:buildBrute(1,false),2:buildBrute(2,false),3:buildBrute(3,false),4:buildBrute(4,false)},RBK={1:buildBrute(1,true),2:buildBrute(2,true),3:buildBrute(3,true),4:buildBrute(4,true)};
+  A.g.visible=false;A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});if(kind===0){HGLB.list.push(A);hglbAttach(A)}return A}
+const MAK={0:buildBrute(0,false),1:buildBrute(1,false),2:buildBrute(2,false),3:buildBrute(3,false),4:buildBrute(4,false)},RBK={0:buildBrute(0,true),1:buildBrute(1,true),2:buildBrute(2,true),3:buildBrute(3,true),4:buildBrute(4,true)};
 
 /* ---------- push buttons: touch one with a hand in VR, or look at it and press E ---------- */
 const BTN={list:[],aim:null,cd:0},mBtnPole=M_(0x2a2c30,.5,.6);
@@ -2576,12 +2693,12 @@ const MROOM=[];
 function statue(l,x,z,k,onPick){const y0=LY[l],pl=new THREE.Group();pl.position.set(x,y0,z);G[l].add(pl);cyl(1,1.1,.3,mConcP,0,.15,0,pl,32);
   const rg=new THREE.Mesh(new THREE.TorusGeometry(.95,.04,8,40),M_(0x400000,.4,0,{emissive:0xff2a1a,emissiveIntensity:0}));rg.rotation.x=Math.PI/2;rg.position.y=.31;pl.add(rg);
   colliders.push({l,h:.3,x0:x-1.1,x1:x+1.1,z0:z-1.1,z1:z+1.1});
-  if(k===0){const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);G[l].add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
+  if(false){const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);G[l].add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
     const hd=new THREE.Group();hd.position.set(0,1.08,.83);b.add(hd);hd.add(new THREE.Mesh(modelGeo('mHead'),MON_MATS));g.updateMatrixWorld(true);
     {const nk=skinnedTube([.155,.155],u=>(.24-.075*u)*(1-.06*Math.sin(Math.PI*u)),mSkinSk,16,5);G[l].add(nk.mesh);b.localToWorld(_nk[0].set(0,.8,.38));hd.localToWorld(_nk[2].set(0,-.14,-.04));_nk[1].lerpVectors(_nk[0],_nk[2],.5);_nk[1].y+=.04;poseChain(nk,_nk)}
     for(const s2 of[-1,1]){const c=sculptLimb('mArm',-s2,MON_SK);G[l].add(c.mesh);curlLimb(c,-s2,.55,.6,.5);const S2=g.localToWorld(new THREE.Vector3(s2*.5,.82,.35)),E2=g.localToWorld(new THREE.Vector3(s2*.62,.42,.62)),W2=g.localToWorld(new THREE.Vector3(s2*.55,.08,.95));
       frameQ(QW,E2,W2,_v.set(-1,0,0));poseLimb(c,S2,E2,W2,QW,.92*1.22)}}
-  else{const B=buildBrute(k,true);G[l].add(B.g);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+1.2,z),0,1,null,null,true)}
+  else{const B=buildBrute(k,true);G[l].add(B.g);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+(k===0?1.75:1.2),z),0,1,k===0?hollowHand(B,-1,x,y0+.3,z,0):null,k===0?hollowHand(B,1,x,y0+.3,z,0):null,true)}
   const lb=lab2([MONSTERS[k].name,MONSTERS[k].desc],1.7);lb.position.set(x,y0+3.05,z);G[l].add(lb);
   const R={k,l,ring:rg,btn:addButton(l,x,z-2.1,'CHOOSE',()=>onPick(k),0x9a2a1e,MONSTERS[k].name)};MROOM.push(R);return R}
 const pickMon=k=>{myMon=k;try{localStorage.setItem('hush-mon',k)}catch(e){}showFloor('When it is your turn, you will be '+MONSTERS[k].name+'.');profileChanged()};
@@ -2657,7 +2774,7 @@ function updateNPCs(dt){mroomFrame();for(const N of NPCS.values()){const A=N.ape
   const l=N.l??SANDBOX_L,me=!N.still&&myRole==='monster'&&Math.abs(pos.y-N.hp.y)<4&&Math.hypot(pos.x-N.hp.x,pos.z-N.hp.z)<7;N.think-=dt;
   if(me){N.tx=N.hp.x+(N.hp.x-pos.x)*2;N.tz=N.hp.z+(N.hp.z-pos.z)*2}else if(N.still){N.tx=N.hp.x;N.tz=N.hp.z}else if(N.think<=0){N.think=2+Math.random()*4;N.tx=N.hp.x+(Math.random()-.5)*10;N.tz=N.hp.z+(Math.random()-.5)*10}
   const dx=N.tx-N.hp.x,dz=N.tz-N.hp.z,d=Math.hypot(dx,dz),sp=me?3.4:1.1;if(d>.4){_np.set(N.hp.x+dx/d*sp*dt,0,N.hp.z+dz/d*sp*dt);collide(_np,l,.3);N.hp.x=_np.x;N.hp.z=_np.z;let dy=Math.atan2(-dx,-dz)-N.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));N.yaw+=dy*Math.min(1,dt*5)}
-  N.hp.y=groundAt(l,N.hp.x,N.hp.z)+.75+Math.abs(Math.sin(t*9+N.hp.x))*(d>.4?.05:0);poseApe(A,N.hp,N.yaw,dt,null,null,true);A.g.visible=true;if(A.tag)A.tag.position.set(N.hp.x,N.hp.y+.34,N.hp.z)}}
+  N.hp.y=groundAt(l,N.hp.x,N.hp.z)+.75+Math.abs(Math.sin(t*9+N.hp.x))*(d>.4?.05:0);poseApe(A,N.hp,N.yaw,dt,null,null,true);A.g.visible=true;if(A.tag)A.tag.position.set(N.hp.x,N.hp.y+.44,N.hp.z)}}
 
 /* ---------- chill music in the lobby: soft electric piano chords, a round bass, a lazy beat and vinyl crackle ---------- */
 const MUS={g:null,next:0,step:0},CHORDS=[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]],mtof=n=>440*Math.pow(2,(n-69)/12);
@@ -2674,7 +2791,7 @@ function musicTick(dt){if(!ac)return;const want=running&&game==='lobby'&&levelOf
     if(b===0)mBass(mtof(ch[0]-12),t0,1.4);if(b===3)mBass(mtof(ch[0]-5),t0,.5);if(b===6)mBass(mtof(ch[0]-12),t0,.7);
     if(b===0||b===4)mKick(t0);if(b===2||b===6)mNoise(t0,'bandpass',1700,.05,.12);mNoise(t0,'highpass',7500,b%2?.012:.022,.04);
     if(b%2&&Math.random()<.4)epiano(mtof(ch[Math.random()*4|0]+12+(Math.random()<.5?2:0)),t0,.6,.03);MUS.next+=half}}
-const monBody=()=>monKind?MAK[monKind]:MA;
+const monBody=()=>MAK[monKind];
 let NIGHT=false;const _ac=new THREE.Color(),_ac2=new THREE.Color();
 function setNight(on){NIGHT=on;NV.intensity=on?1.25:0;atmo(1)}
 // fog, sky light and exposure blend toward the look of the floor you are on (or red night vision for the creature)
@@ -2707,7 +2824,7 @@ function randomSpawn(away,mi=curMap){const W=WALKM[mi]||WALKM[0];
   const f=ninfo(W[0]);return{x:f.x*S+S/2,y:LY[f.l],z:f.z*S+S/2,yaw:0};
 }
 function teleport(p,yw){pos.set(p.x,p.y,p.z);curFloor=levelOf(p.y);vel.x=vel.z=0;hidden=null;camLerp=0;if(yw!==undefined)yaw=yw;if(inVR)vrPending=true;else camera.position.set(pos.x,pos.y+camH,pos.z)}
-function setMonsterLook(on){setNight(on);setApeLook(LA,myColor,'');for(const b of[MA,MAK[1],MAK[2],MAK[3]])b.g.visible=on&&inVR&&b===monBody();if(on)LA.g.visible=false}
+function setMonsterLook(on){setNight(on);setApeLook(LA,myColor,'');for(const b of[MA,...Object.values(MAK)])b.g.visible=on&&inVR&&b===monBody();if(on)LA.g.visible=false}
 function beginPressed(){
   if(game!=='lobby'){mpStatus('A round is already running.');return}
   if(mpOn()&&MP.players.size>0){if(MP.host)hostStart();else{mpSend({t:'begin'});mpStatus('Asking the host to start...')}}
@@ -3148,7 +3265,7 @@ function update(dt){
   camera.rotation.set(pitch,yaw,reduce?0:Math.sin(bob)*.006*amt);
   const lvl=sp>.4?(crouch?1:sprint?3:2):0;curNoise=[0,3.5,11,26][lvl]*(lvl?wetK():1);setNoise(Math.min(3,lvl+(lvl&&onWater()?1:0)));
   findSpot(pl);
-  const kk=padConnected?'A':'E',pt=TERM.aim?kk+' — press '+(TERM.aim.col?COLOR_NAMES[+TERM.aim.id.slice(1)]:TERM.aim.label||TERM.aim.id):COS.aim?kk+' — wear: '+(COS.aim.type==='hat'?HATS:FACES)[COS.aim.i][0].toLowerCase():BTN.aim?kk+' — '+BTN.aim.label.toLowerCase():spotPrompt(kk);
+  const kk=padConnected?'A':'E',pt=TERM.aim?kk+' — press '+(TERM.aim.label||TERM.aim.id):COS.aim?kk+' — wear: '+(COS.aim.type==='hat'?HATS:FACES)[COS.aim.i][0].toLowerCase():BTN.aim?kk+' — '+BTN.aim.label.toLowerCase():spotPrompt(kk);
   if(pt&&!isTouch){promptEl.textContent=pt;promptEl.style.opacity=1}else promptEl.style.opacity=0;
   hideBtn.style.display=isTouch&&(nearSpot||TERM.aim||COS.aim||BTN.aim||(myRole==='monster'&&game==='play'))?'block':'none';hideBtn.textContent=TERM.aim?'press':myRole==='monster'?'grab':'hide';
 }
