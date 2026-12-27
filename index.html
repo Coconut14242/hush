@@ -47,20 +47,12 @@
   </div>
 </div>
 
-<div id="boot" role="status" aria-live="polite">
-  <div id="bootFace" aria-hidden="true"><i class="e l"></i><i class="e r"></i><i class="m"></i><i class="d d1"></i><i class="d d2"></i></div>
-  <div id="bootTitle">HUSH</div>
-  <div id="bootBar"><i id="bootFill"></i></div>
-  <div id="bootMsg">Something is waking up…</div>
-  <div id="bootTip"></div>
-  <button id="bootGo" type="button" hidden>ENTER</button>
-  <div id="bootSub"></div>
-  <pre id="bootErr" hidden></pre>
-</div>
+<div id="boot" role="status" aria-label="Loading HUSH"><div id="bootTitle">HUSH</div><div id="bootBar"><i id="bootFill"></i></div></div>
+<pre id="errBox" hidden></pre>
 <script>
 // show anything that goes wrong while loading on the loading screen itself (there's no console on a headset)
 (function(){var B=window.HUSH_BOOT={quest:/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent),errs:[]};
-  function show(t){B.errs.push(t);var e=document.getElementById('bootErr');if(e){e.hidden=false;e.textContent='Something broke while loading. Send this to whoever makes the game:\n'+B.errs.slice(-4).join('\n')}}
+  function show(t){B.errs.push(t);var e=document.getElementById('errBox');if(e){e.hidden=false;e.textContent='Something went wrong (tap to hide). Send this to whoever makes the game:\n'+B.errs.slice(-5).join('\n');e.onclick=function(){e.hidden=true}}}
   B.err=show;window.addEventListener('error',function(ev){show((ev.message||'error')+(ev.filename?' @ '+ev.filename.split('/').pop()+':'+ev.lineno:''))});
   window.addEventListener('unhandledrejection',function(ev){show('promise: '+((ev.reason&&ev.reason.message)||ev.reason))});
   if(B.quest)document.documentElement.classList.add('quest');})();

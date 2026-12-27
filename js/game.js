@@ -448,7 +448,7 @@ function smearTex(){const r=rng(3),[c,g]=mk(128,128);for(let i=0;i<10;i++)stain(
 
 /* ---------- renderer & scene ---------- */
 const canvas=document.getElementById('c');
-const QUALITY={high:!isTouch&&!/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent||'')};try{const q=localStorage.getItem('ward9-gfx');if(q)QUALITY.high=q==='high'}catch(e){}
+const QUALITY={high:!isTouch&&!/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent||'')&&!(window.HUSH_BOOT&&window.HUSH_BOOT.lite)};try{const q=localStorage.getItem('ward9-gfx');if(q)QUALITY.high=q==='high'}catch(e){}
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,QUALITY.high?1.5:1.1));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1189,19 +1189,24 @@ function pollXR(){
     xrPrev[hnd]=gp.buttons.map((x,i)=>b(i));}
   xrSt=st;
 }
+function hushErr(t){try{if(window.HUSH_BOOT&&HUSH_BOOT.err)HUSH_BOOT.err(t);else console.warn(t)}catch(e){}}
 const vrBtn=document.getElementById('vr'),vrNote=document.getElementById('vrNote');
 (async()=>{
   if(!navigator.xr){vrNote.textContent='VR needs a WebXR browser, such as the Meta Quest Browser.';return}
   try{const ok=await navigator.xr.isSessionSupported('immersive-vr');
-    if(ok){vrBtn.disabled=false;vrNote.textContent='Headset ready. In VR you move like an ape: push off floors and walls with your hands.'}
+    vrBtn.disabled=false;   // always pressable when the browser has WebXR: if it can't start, the reason is shown
+    if(ok){vrNote.textContent='Headset ready. In VR you move like an ape: push off floors and walls with your hands.'}
     else vrNote.textContent='No VR headset found. Open this page in the Meta Quest Browser.'}
   catch(e){vrNote.textContent='This viewer blocks VR. Host the file over HTTPS and open it on your Quest.'}
 })();
-vrBtn.addEventListener('click',async()=>{
-  initAudio();
-  try{const ss=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
-    renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(ss);ss.addEventListener('end',xrEnd);xrStart()}
-  catch(e){vrNote.textContent='Could not start VR: '+((e&&e.message)||e)}
+vrBtn.addEventListener('click',()=>{
+  // ask for VR first, straight from the press (a headset refuses VR that isn't started by a press); everything else after
+  let req;try{req=navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']})}
+  catch(e){vrNote.textContent='Could not start VR: '+((e&&e.message)||e);hushErr('VR: '+((e&&e.message)||e));return}
+  try{initAudio()}catch(e){hushErr('audio: '+((e&&e.message)||e))}
+  req.then(async ss=>{try{renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(ss);ss.addEventListener('end',xrEnd);xrStart()}
+      catch(e){vrNote.textContent='Could not start VR: '+((e&&e.message)||e);hushErr('VR start: '+((e&&e.message)||e))}})
+    .catch(e=>{vrNote.textContent='Could not start VR: '+((e&&e.message)||e);hushErr('VR: '+((e&&e.message)||e))});
 });
 function xrStart(){
   inVR=true;attachFlash(camera);PM.visible=true;
@@ -3111,10 +3116,10 @@ let menuOpen=true,needReset=false,padConnected=false,vrMenuLast='';
 function menu(title,sub,b){vrMenuSub=b+' — press A';titleEl.textContent=title;subEl.textContent=sub;go.textContent=b+(padConnected?' (A)':'');start.classList.remove('hide');menuOpen=true;hud.classList.remove('on')}
 function begin(fromPad){
   if(dying>0)return;if(needReset){reset();needReset=false}
-  initAudio();running=true;menuOpen=false;start.classList.add('hide');hud.classList.add('on');showHint();curFloor=-1;if(inVR)vrPending=true;
+  try{initAudio()}catch(e){hushErr('audio: '+((e&&e.message)||e))}running=true;menuOpen=false;start.classList.add('hide');hud.classList.add('on');showHint();curFloor=-1;if(inVR)vrPending=true;
   if(!isTouch&&!fromPad)tryLock();if(ac)master.gain.setTargetAtTime(.9,ac.currentTime,.3);
 }
-go.addEventListener('click',()=>begin(false));
+go.addEventListener('click',()=>{try{begin(false)}catch(e){hushErr('start: '+((e&&e.message)||e))}});
 {const mb=document.getElementById('mic'),gb=document.getElementById('gfx');
  if(mb)mb.addEventListener('click',()=>{initAudio();micToggle()});
  const gfxUI=()=>{if(gb)gb.textContent='Graphics: '+(QUALITY.high?'high':'low')};gfxUI();
