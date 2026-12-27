@@ -448,7 +448,7 @@ function smearTex(){const r=rng(3),[c,g]=mk(128,128);for(let i=0;i<10;i++)stain(
 
 /* ---------- renderer & scene ---------- */
 const canvas=document.getElementById('c');
-const QUALITY={high:!isTouch};try{const q=localStorage.getItem('ward9-gfx');if(q)QUALITY.high=q==='high'}catch(e){}
+const QUALITY={high:!isTouch&&!/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent||'')};try{const q=localStorage.getItem('ward9-gfx');if(q)QUALITY.high=q==='high'}catch(e){}
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,QUALITY.high?1.5:1.1));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -2621,8 +2621,9 @@ function flamer(){const g=new THREE.Group();cyl(.075,.085,.76,mGunR,0,.4,0,g,16)
    that pivot at the wrists. If the file isn't there (offline copies) the built-in Hollow is used instead. */
 const HGLB={ok:false,parts:null,list:[]},HGS=.232,DOWNV=new THREE.Vector3(0,-1,0),QHX=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2),
   _hs=new THREE.Vector3(),_hd=new THREE.Vector3(),_hl=new THREE.Vector3(),_hw2=new THREE.Vector3(),_hq=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hq3=new THREE.Quaternion();
-function hglbLoad(){const pre=window.HUSH_ASSETS&&HUSH_ASSETS.models&&HUSH_ASSETS.models['x:hollow_full'];if(pre){hglbUse({scene:pre});return}
-  if(!THREE.GLTFLoader||location.protocol==='file:')return;new THREE.GLTFLoader().load('assets/extra/hollow_full.glb',hglbUse,undefined,()=>{})}
+function hglbLoad(){try{hglbLoad2()}catch(e){console.warn('HUSH: Hollow model not used',e)}}
+function hglbLoad2(){const pre=window.HUSH_ASSETS&&HUSH_ASSETS.models&&HUSH_ASSETS.models['x:hollow_full'];if(pre){hglbUse({scene:pre});return}
+  if(!THREE.GLTFLoader||typeof location==='undefined'||location.protocol==='file:')return;new THREE.GLTFLoader().load('assets/extra/hollow_full.glb',hglbUse,undefined,()=>{})}
 function hglbUse(g){try{
     const root=g.scene;root.updateMatrixWorld(true);const find=n=>{let r=null;root.traverse(o=>{if(!r&&o.name&&o.name.replace(/[._]\d+$/,'').startsWith(n))r=o});return r};
     // the file is Blender's Z-up turned glTF Y-up and faces +Z: turn it to face -Z like everything in the game, and put the eyes at the origin
