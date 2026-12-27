@@ -17,7 +17,7 @@
       if(map)A.tex[id]={map,normal,rough:rough||arm};tick()})())}
     const maxTris=av.maxTris||40000;
     for(const[id,path]of Object.entries(av.models||{})){if(!gl)break;total++;
-      jobs.push(new Promise(res=>gl.load('assets/models/'+id+'/'+path,g=>{let tris=0;
+      jobs.push(new Promise(res=>gl.load(id.startsWith('x:')?'assets/'+path:'assets/models/'+id+'/'+path,g=>{let tris=0;
         g.scene.traverse(o=>{if(o.isMesh){const q=o.geometry;tris+=(q.index?q.index.count:q.attributes.position.count)/3}});
         if(tris<=maxTris)A.models[id]=g.scene;else console.warn('HUSH: skipped',id,'('+Math.round(tris)+' triangles is too heavy for Quest)');tick();res()},undefined,()=>{tick();res()})))}
     for(const[kind,files]of Object.entries(av.sounds||{}))for(const f of files){total++;

@@ -8,6 +8,8 @@ On GitHub Pages you don't need to run it yourself: the workflow in .github/workf
 Your own sound recordings go in assets/sounds, named <kind>_<anything>.ogg (or .mp3 / .wav):
   step0 = hospital floors, step1 = school, step2 = drains, step3 = lobby carpet, slap = VR hand slaps, splash = water
 Run this script again afterwards so the game knows they're there.
+Your own models (.glb) go in assets/extra. Tree models there are used on the Fields map automatically
+(any file with tree, pine, oak, birch or fir in its name), e.g. from Kenney's free Nature Kit (kenney.nl).
 """
 import json, os, sys, time, urllib.request
 
@@ -73,6 +75,16 @@ def main():
             print("model    ok  ", mid)
         except Exception as e:
             print("model    --  ", mid, e)
+
+    # your own models: any .glb/.gltf you put in assets/extra (sub-folders too), e.g. the trees from Kenney's free Nature Kit
+    extra = os.path.join(ASSETS, "extra")
+    if os.path.isdir(extra):
+        for root, _, files in os.walk(extra):
+            for fn in sorted(files):
+                if fn.lower().endswith((".glb", ".gltf")):
+                    rel = os.path.relpath(os.path.join(root, fn), ASSETS).replace(os.sep, "/")
+                    out["models"]["x:" + os.path.splitext(fn)[0]] = rel
+                    print("extra    ok  ", rel)
 
     sounds = os.path.join(ASSETS, "sounds")
     if os.path.isdir(sounds):
