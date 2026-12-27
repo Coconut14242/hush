@@ -76,6 +76,42 @@ def main():
         except Exception as e:
             print("model    --  ", mid, e)
 
+    # free CC0 sound effects listed in the manifest: single files, or zips we pick matching files out of
+    sounds_dir = os.path.join(ASSETS, "sounds")
+    os.makedirs(sounds_dir, exist_ok=True)
+    for entry in man.get("sounds", []):
+        kind, url = entry["kind"], entry["url"]
+        pick = [p.lower() for p in entry.get("pick", [])]
+        limit = entry.get("max", 6)
+        try:
+            data = get(url)
+            found = []
+            if url.lower().endswith(".zip"):
+                import io, zipfile
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    for n in sorted(z.namelist()):
+                        low = n.lower()
+                        if not low.endswith((".ogg", ".mp3", ".wav")) or "__macosx" in low:
+                            continue
+                        base = os.path.basename(low)
+                        if pick and not any(p in base for p in pick):
+                            continue
+                        found.append((os.path.splitext(n)[1].lower(), z.read(n)))
+            else:
+                found.append((os.path.splitext(url.split("?")[0])[1].lower() or ".ogg", data))
+            saved = 0
+            for ext, blob in found[:limit]:
+                tag = entry.get("tag") or "dl"
+                i = 0
+                while os.path.exists(os.path.join(sounds_dir, "%s_%s%d%s" % (kind, tag, i, ext))):
+                    i += 1
+                with open(os.path.join(sounds_dir, "%s_%s%d%s" % (kind, tag, i, ext)), "wb") as f:
+                    f.write(blob)
+                saved += 1
+            print("sound    ok  " if saved else "sound    --  ", kind, saved, "from", url.split("/")[-1])
+        except Exception as e:
+            print("sound    --  ", kind, url.split("/")[-1], e)
+
     # your own models: any .glb/.gltf you put in assets/extra (sub-folders too), e.g. the trees from Kenney's free Nature Kit
     extra = os.path.join(ASSETS, "extra")
     if os.path.isdir(extra):

@@ -64,5 +64,190 @@
   "potted_plant_01",
   "potted_plant_02",
   "potted_plant_04"
+ ],
+ "sounds_about": "Free CC0 (public domain) sound effects from OpenGameArt.org, downloaded by tools/get_assets.py on every publish. kind = which game sound it replaces: roar (monster screech), growl (monster idle), scream, gore, door, click, snap, slap, splash, step0..step8 (footsteps per map).",
+ "sounds": [
+  {
+   "kind": "roar",
+   "url": "https://opengameart.org/sites/default/files/monster-snarl-attack.ogg"
+  },
+  {
+   "kind": "growl",
+   "url": "https://opengameart.org/sites/default/files/monster-snarls.ogg"
+  },
+  {
+   "kind": "growl",
+   "url": "https://opengameart.org/sites/default/files/monster-snarls-2.ogg"
+  },
+  {
+   "kind": "growl",
+   "url": "https://opengameart.org/sites/default/files/monsters-snarls-3.ogg"
+  },
+  {
+   "kind": "growl",
+   "url": "https://opengameart.org/sites/default/files/monster_sfx_pack.zip",
+   "pick": [
+    "growl",
+    "snarl",
+    "roar",
+    "idle",
+    "grunt"
+   ],
+   "max": 4,
+   "tag": "p"
+  },
+  {
+   "kind": "roar",
+   "url": "https://opengameart.org/sites/default/files/monster_sfx_pack_2.zip",
+   "pick": [
+    "roar",
+    "attack",
+    "scream",
+    "growl"
+   ],
+   "max": 3,
+   "tag": "p"
+  },
+  {
+   "kind": "scream",
+   "url": "https://opengameart.org/sites/default/files/female_scream_1.ogg"
+  },
+  {
+   "kind": "scream",
+   "url": "https://opengameart.org/sites/default/files/high_pitch_scream.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_01.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_02.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_03.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_04.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_05.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squish_06.mp3"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/squishpop.mp3"
+  },
+  {
+   "kind": "door",
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "pick": [
+    "creak",
+    "door"
+   ],
+   "max": 3,
+   "tag": "k"
+  },
+  {
+   "kind": "click",
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "pick": [
+    "switch",
+    "click",
+    "metal-small",
+    "metalclick"
+   ],
+   "max": 2,
+   "tag": "k"
+  },
+  {
+   "kind": "step0",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "stone"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step1",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "wood"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step2",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "mud"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step3",
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "pick": [
+    "footstep"
+   ],
+   "max": 6,
+   "tag": "k"
+  },
+  {
+   "kind": "step4",
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "pick": [
+    "footstep"
+   ],
+   "max": 6,
+   "tag": "k"
+  },
+  {
+   "kind": "step5",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "leaves",
+    "grass"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step6",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "gravel"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step7",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "stone"
+   ],
+   "max": 4,
+   "tag": "s"
+  },
+  {
+   "kind": "step8",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "stone",
+    "gravel"
+   ],
+   "max": 4,
+   "tag": "s"
+  }
  ]
 }

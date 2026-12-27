@@ -1521,9 +1521,19 @@ function ik(S,W,a,b,pole,E){dT.subVectors(W,S);let d=dT.length()||1e-3;dT.divide
   const x=(a*a-b*b+d*d)/(2*d),y=Math.sqrt(Math.max(0,a*a-x*x));pT.copy(pole).addScaledVector(dT,-pole.dot(dT)).normalize();E.copy(S).addScaledVector(dT,x).addScaledVector(pT,y)}
 // pose one arm: shoulder S to hand H {p,q,trig,grp,thumb}; Rx,Rz = the body's right vector
 const QRX=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),_eu=new THREE.Euler(),QW=new THREE.Quaternion();
+// Holding a Touch controller in a relaxed fist, the grip's -Z (where the sculpted fingers point) runs up through the fist.
+// Pitch every hand forward around the controller's X so fingers point ahead like in Gorilla Tag / GILLA.
+// This only turns the drawn hands: the physics still uses the controller positions, so pushing off the ground is unchanged.
+// Which way is "forward" is read once from the controller's pointing ray (it points ahead when the controller is held normally).
+const HAND_PITCH=72*Math.PI/180,HPQ=new THREE.Quaternion(),_hpA=new THREE.Quaternion(),_hpB=new THREE.Quaternion(),_hpV=new THREE.Vector3();let hpSign=-1,hpKnown=false;
+function handPitchQ(){
+  if(!hpKnown&&inVR)for(const k of['right','left']){const h=hands[k],c=ctrls.find(x=>x.userData.hand===k);if(!h||!h.grip||!c)continue;
+    h.grip.getWorldQuaternion(_hpA);c.getWorldQuaternion(_hpB);_hpV.set(0,0,-1).applyQuaternion(_hpB).applyQuaternion(_hpA.invert());
+    if(Math.abs(_hpV.y)>.15){hpSign=_hpV.y<0?-1:1;hpKnown=true;break}}
+  return HPQ.setFromAxisAngle(_hpV.set(1,0,0),hpSign*HAND_PITCH)}
 function poseArm(A,R,S,H,dt,Rx,Rz){
   // wrist rotation = controller rotation, with the small tilt/yaw offset, turned so the sculpted hand's fingers run along the controller's pointing direction
-  _eu.set(HAND_TILT,R.side*HAND_YAW,0);_q.setFromEuler(_eu);QW.copy(H.q).multiply(_q).multiply(QRX);
+  _eu.set(HAND_TILT,R.side*HAND_YAW,0);_q.setFromEuler(_eu);QW.copy(H.q);if(H!==synthH&&!H.ai)QW.multiply(handPitchQ());QW.multiply(_q).multiply(QRX);
   const k=A.mon?1.55:1;_v.set(0,1,0).applyQuaternion(QW);_v2.set(1,0,0).applyQuaternion(H.q);
   wT.copy(H.p).addScaledVector(_v,-.055*k).addScaledVector(_v2,R.side*HAND_OUT);
   bA.set(0,0,1).applyQuaternion(H.q);pT2.set(bA.x*1.3+Rx*R.side*.5,bA.y*1.3-.35,bA.z*1.3+Rz*R.side*.5);
@@ -2230,6 +2240,7 @@ function animMonster(dt,moving){
   const agg=M.state==='chase'||M.state==='hunt'||M.state==='rip';
   M.mouth.scale.y=.16*(1+.25*Math.sin(t*2.3))*(agg?1.45:1);
   M.g.position.set(M.x,M.y+M.lift,M.z);M.g.rotation.y=M.h;skinMonster();
+  if(mPan&&M.g.visible){growlT-=dt;if(growlT<=0){growlT=(agg?4:8)+Math.random()*(agg?4:9);sfx('growl',agg?1.1:.8,0,mPan)}}
   if(mBreath){mBreath.gain.setTargetAtTime(agg?.42:M.state==='search'?.3:.2,ac.currentTime,.3);mFilt.frequency.setTargetAtTime(agg?760:520,ac.currentTime,.3)}
 }
 
@@ -2303,7 +2314,7 @@ function rotSync(ids){const keep=[];let ni=-1;
 function nextMonster(ids){rotSync(ids);const mon=ROT.list[ROT.i%ROT.list.length];ROT.i=(ROT.i+1)%ROT.list.length;return mon}
 function peekMonster(){if(!MP.host)return ROT.next;const ids=[MP.id,...MP.players.keys()];rotSync(ids);return ROT.list[ROT.i%ROT.list.length]}
 function nextCreatureName(){if(!MP.peer||MP.players.size===0)return'';const id=peekMonster();if(!id)return'';if(id===MP.id)return myName+' (you)';const P=MP.players.get(id);return P?P.name:''}
-function termClick(){if(!ac)return;const t0=ac.currentTime,s=src(),f=bq('bandpass',3200,3);s.connect(f);env(f,.12,.001,.03,t0).connect(out(.1));s.start(t0,Math.random(),.05)}
+function termClick(){if(!ac)return;if(sfx('click',.5))return;const t0=ac.currentTime,s=src(),f=bq('bandpass',3200,3);s.connect(f);env(f,.12,.001,.03,t0).connect(out(.1));s.start(t0,Math.random(),.05)}
 function termPress(K){
   K.down=.14;termClick();const id=K.id,M2=TERM.mode;
   if(id==='CODE'||id==='NAME'||id==='COLOR')TERM.mode=id.toLowerCase();
@@ -2640,14 +2651,45 @@ function hglbUse(g){try{
     const piv=n=>toLocal(find(n).getWorldPosition(new THREE.Vector3()));
     const P={torso:part('Hollow_Torso_game'),head:part('Hollow_Head_game'),arm:{},hand:{}};
     for(const[k,s]of[['right','R'],['left','L']]){const sh=piv('Hollow_Arm_'+s+'_game'),wr=piv('Hollow_Hand_'+s+'_game'),ax=wr.clone().sub(sh),L0=ax.length();ax.normalize();
-      P.arm[k]={...part('Hollow_Arm_'+s+'_game',sh,new THREE.Quaternion().setFromUnitVectors(ax,DOWNV)),sh,L0};P.hand[k]=part('Hollow_Hand_'+s+'_game',wr)}
+      P.arm[k]={...part('Hollow_Arm_'+s+'_game',sh,new THREE.Quaternion().setFromUnitVectors(ax,DOWNV)),sh,L0};P.hand[k]=part('Hollow_Hand_'+s+'_game',wr);hglbRigHand(P.hand[k],k==='left'?1:-1,wr)}
     HGLB.parts=P;HGLB.ok=true;for(const A of HGLB.list)hglbAttach(A)}catch(e){console.warn('HUSH: Hollow model not used',e)}}
+// fingers that curl: rebuild each finger's joints from the recipe the Blender hands were sculpted with,
+// then skin the hand to 10 bones (palm + 3 joints on each of the two fingers and the thumb)
+function hglbRigHand(H,s,wr){
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z),B2T=v=>V(-v.x,v.z,v.y),toHand=p=>B2T(p).sub(V(0,3.16,-1.92)).multiplyScalar(HGS).sub(wr);
+  const O=V(s,0,0),F=V(0,-1,0),D=V(0,0,-1),U=V(0,0,1),IN=V(-s,0,0),add=(...a)=>a.reduce((r,v)=>r.add(v),V(0,0,0));
+  const rotV=(v,ax,a)=>v.clone().applyAxisAngle(ax.clone().normalize(),a);
+  const pb=V(s*2.295+s*.03,.01-.06,-3.38),R=[
+    [add(F.clone().multiplyScalar(.36),O.clone().multiplyScalar(.1)),add(D,F.clone().multiplyScalar(.1),O.clone().multiplyScalar(.08)),[.62,.52,.42],.34,add(IN,F.clone().multiplyScalar(.15))],
+    [add(F.clone().multiplyScalar(-.36),O.clone().multiplyScalar(.08)),add(D,F.clone().multiplyScalar(-.12),O.clone().multiplyScalar(.06)),[.68,.56,.45],.36,add(IN,F.clone().multiplyScalar(.1))],
+    [add(F.clone().multiplyScalar(.62),IN.clone().multiplyScalar(.34),U.clone().multiplyScalar(.3)),add(D.clone().multiplyScalar(.6),F.clone().multiplyScalar(.6),IN.clone().multiplyScalar(.2)),[.5,.42,.34],.32,add(F.clone().multiplyScalar(-.7),IN.clone().multiplyScalar(.5))]];
+  H.fing=R.map(([ro,d0,segs,r0,tgt])=>{let p=pb.clone().add(ro),d=d0.clone().normalize(),r=r0;const J=[p.clone()],AX=[],RR=[];tgt=tgt.clone().normalize();
+    segs.forEach((ln,j)=>{const ax=d.clone().cross(tgt).normalize();AX.push(B2T(ax));RR.push(r*HGS);p=p.clone().addScaledVector(d,ln);J.push(p.clone());r*=.9;d=rotV(d,ax,[14,20,24][j]*Math.PI/180)});
+    J.push(p.clone().addScaledVector(d,.7));   // through the claw
+    return{J:J.map(toHand),AX,RR}});
+  // skin weights: each vertex follows the finger segment it belongs to, blended across the knuckles; the rest is palm
+  const pos=H.g.attributes.position,n=pos.count,si=new Uint16Array(n*4),sw=new Float32Array(n*4),v=V(0,0,0),seg=V(0,0,0),q=V(0,0,0);
+  for(let i=0;i<n;i++){v.fromBufferAttribute(pos,i);let best=null;
+    H.fing.forEach((f,fi)=>{for(let j=0;j<3;j++){const a=f.J[j],b=f.J[j===2?4:j+1];seg.subVectors(b,a);const L2=seg.lengthSq();let t=q.subVectors(v,a).dot(seg)/L2;
+      const tc=Math.max(0,Math.min(1,t)),dd=q.copy(a).addScaledVector(seg,tc).distanceTo(v)-f.RR[j]*1.15;
+      if(t>-.08&&(!best||dd<best.dd))best={dd,fi,j,t:j===2?t*(f.J[4].distanceTo(a)/f.J[3].distanceTo(a)):t}}});
+    si[i*4]=0;sw[i*4]=1;
+    if(best&&best.dd<.035){const bone=1+best.fi*3+best.j,k=.14;
+      if(best.t<k){const w=.5+best.t/(2*k);si[i*4]=bone;sw[i*4]=Math.max(.5,Math.min(1,w));si[i*4+1]=best.j>0?bone-1:0;sw[i*4+1]=1-sw[i*4]}
+      else{si[i*4]=bone;sw[i*4]=1}}}
+  H.g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));H.g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));H.m.skinning=true}
+function hglbHandMesh(P,parent){const H=P,m=new THREE.SkinnedMesh(H.g,H.m),root=new THREE.Bone(),bones=[root],curl=[];m.add(root);
+  for(const f of H.fing){let par=root,prev=new THREE.Vector3();const fb=[];
+    for(let j=0;j<3;j++){const b=new THREE.Bone();b.position.copy(f.J[j]).sub(prev);prev=f.J[j];par.add(b);bones.push(b);fb.push(b);par=b}curl.push({b:fb,ax:f.AX})}
+  m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.castShadow=true;m.frustumCulled=false;parent.add(m);m.curl=curl;return m}
+// v = how far each finger is pulled in (0 open .. 1 a fist): trigger = front finger, grip = back finger, thumb = thumb
+function hglbCurl(m,vs){for(let f=0;f<3;f++){const c=m.curl[f],v=Math.max(0,Math.min(1,vs[f]));for(let j=0;j<3;j++)c.b[j].quaternion.setFromAxisAngle(c.ax[j],(v*1.05-.12)*[.75,.95,1.05][j])}}
 function hglbAttach(A){if(A.glb||!HGLB.ok)return;const P=HGLB.parts,mesh=(p,parent)=>{const m=new THREE.Mesh(p.g,p.m);m.castShadow=true;parent.add(m);return m};
   for(const c of A.torso.children)if(c.isMesh)c.visible=false;mesh(P.torso,A.torso);
   if(A.head){for(const c of A.head.children)if(c.isMesh)c.visible=false;A.head.scale.setScalar(1);mesh(P.head,A.head)}
   if(A.neck&&A.neck.C)A.neck.C.mesh.visible=false;A.neck=null;A.glb={};
-  for(const k of['right','left']){const ag=new THREE.Group(),hg=new THREE.Group();mesh(P.arm[k],ag);mesh(P.hand[k],hg);A.g.add(ag);A.g.add(hg);
-    ag.visible=hg.visible=false;A.glb[k]={ag,hg,sh:P.arm[k].sh,L0:P.arm[k].L0};A.arms[k].limb.mesh.visible=false}
+  for(const k of['right','left']){const ag=new THREE.Group(),hg=new THREE.Group();mesh(P.arm[k],ag);const hm=hglbHandMesh(P.hand[k],hg);A.g.add(ag);A.g.add(hg);
+    ag.visible=hg.visible=false;A.glb[k]={ag,hg,hm,sh:P.arm[k].sh,L0:P.arm[k].L0};A.arms[k].limb.mesh.visible=false}
   if(A.posed)hglbPose(A)}
 // arms: rigid from the shoulder, aimed at the hand and stretched a little; hands follow the controller in VR, the arm otherwise
 function hglbPose(A){const G=A.glb,cut=A.cut||{};A.torso.position.copy(A.hp);A.torso.updateMatrixWorld(true);
@@ -2656,7 +2698,8 @@ function hglbPose(A){const G=A.glb,cut=A.cut||{};A.torso.position.copy(A.hp);A.t
     const kk=Math.max(.72,Math.min(1.35,L/g.L0));_hq.setFromAxisAngle(UPV,A.bodyYaw);_hq2.copy(_hq).invert();_hl.copy(_hd).applyQuaternion(_hq2);
     _hq3.setFromUnitVectors(DOWNV,_hl);g.ag.quaternion.copy(_hq).multiply(_hq3);g.ag.position.copy(sW);g.ag.scale.set(1,kk,1);
     g.hg.position.copy(sW).addScaledVector(_hd,g.L0*kk);const H=R.lastH;
-    if(H&&!H.ai&&H!==synthH)g.hg.quaternion.copy(H.q).multiply(QHX);else g.hg.quaternion.copy(g.ag.quaternion)}}
+    if(H&&!H.ai&&H!==synthH)g.hg.quaternion.copy(H.q).multiply(handPitchQ()).multiply(QHX);else g.hg.quaternion.copy(g.ag.quaternion);
+    hglbCurl(g.hm,[R.trig,R.grp,Math.max(R.thumb,R.grp*.6)])}}
 hglbLoad();
 function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K.a[0],tear:null,bodyYaw:0,head:null,tag:null,mon:true,sw:.34,sd:.3,td:.62,kind,blades:[]};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;torso.add(new THREE.Mesh(modelGeo('bBody'+kind),K.a));
@@ -2867,7 +2910,7 @@ function toLobby(){
   setMonsterLook(false);flashOn=true;M.g.visible=false;RM.g.visible=false;for(const A of M.arms)A.sh.visible=true;teleport(SPAWN,SPAWN_YAW);
   mpStatus(MP.peer?'Back in the lobby. Vote for a map and press BEGIN GAME.':'Offline. Type a ROOM CODE and press JOIN, or press BEGIN GAME to play alone.');showFloor('Back in the lobby.');
 }
-function cheeseSound(p){if(!ac)return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(140,t0);o.frequency.exponentialRampToValueAtTime(45,t0+1.4);
+function cheeseSound(p){if(!ac)return;if(sfx('gore',1,0,null,.7)){sfx('gore',.7,0,null,.95);return}const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(140,t0);o.frequency.exponentialRampToValueAtTime(45,t0+1.4);
   const f=bq('lowpass',600,6);o.connect(f);env(f,.25,.05,1.4,t0).connect(out(.5));o.start(t0);o.stop(t0+1.6);
   const s=src(),f2=bq('bandpass',900,2);s.connect(f2);env(f2,.2,.01,.5,t0).connect(out(.4));s.start(t0,0,.6)}
 function eliminate(v,byMe){
@@ -2946,9 +2989,9 @@ function initAudio(){
   const ng=ac.createGain();ng.gain.value=.03;n.connect(bp);bp.connect(ng);ng.connect(master);n.start();
   const h=ac.createOscillator();h.type='sawtooth';h.frequency.value=120;const hl=ac.createBiquadFilter();hl.type='lowpass';hl.frequency.value=650;
   humG=ac.createGain();humG.gain.value=0;h.connect(hl);hl.connect(humG);humG.connect(master);h.start();
-  initMonsterAudio();
+  initMonsterAudio();preloadSamples();
 }
-let mPan,mBreath,mFilt,staticG,hbT=0;
+let mPan,mBreath,mFilt,staticG,hbT=0,growlT=6;
 function initMonsterAudio(){
   mPan=ac.createPanner();mPan.panningModel='HRTF';mPan.distanceModel='inverse';mPan.refDistance=1.5;mPan.rolloffFactor=1.5;mPan.maxDistance=60;
   mPan.connect(master);const w=ac.createGain();w.gain.value=.5;mPan.connect(w);w.connect(rev);
@@ -2973,26 +3016,30 @@ function bq(type,f,q){const b=ac.createBiquadFilter();b.type=type;b.frequency.va
 function out(wet=.6,pan=0){const p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();if(p.pan)p.pan.value=pan;p.connect(master);const w=ac.createGain();w.gain.value=wet;p.connect(w);w.connect(rev);return p}
 function scrape(sp){if(!mPan)return;const t0=ac.currentTime,s=src(),f=bq('bandpass',600+Math.random()*500,1.4);s.connect(f);env(f,.18+sp*.08,.01,.28,t0).connect(mPan);s.start(t0,Math.random()*1.5,.35);
   const k=ac.createOscillator();k.frequency.value=60;env(k,.25,.005,.15,t0).connect(mPan);k.start(t0);k.stop(t0+.25)}
-function screech(){if(!mPan)return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(820,t0);o.frequency.exponentialRampToValueAtTime(330,t0+1.3);
+// real recorded sounds (CC0, downloaded into assets/sounds by tools/get_assets.py) play when they're there; otherwise the built-in synth sounds do
+function sfx(kind,vol=1,pan=0,dest,rate){if(!ac)return false;const b=sample(kind);if(!b)return false;const s=ac.createBufferSource();s.buffer=b;
+  s.playbackRate.value=rate||(.93+Math.random()*.14);const g=ac.createGain();g.gain.value=vol;s.connect(g);g.connect(dest||out(.45,pan));s.start();return true}
+function preloadSamples(){if(!ac||!ASSETS.sounds)return;for(const k in ASSETS.sounds)for(const it of ASSETS.sounds[k])if(!it.buf&&!it.dec){it.dec=1;ac.decodeAudioData(it.data.slice(0),b=>it.buf=b,()=>{})}}
+function screech(){if(!mPan)return;if(sfx('roar',1.2,0,mPan))return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(820,t0);o.frequency.exponentialRampToValueAtTime(330,t0+1.3);
   const v=ac.createOscillator();v.frequency.value=31;const vg=ac.createGain();vg.gain.value=70;v.connect(vg);vg.connect(o.frequency);
   const f=bq('bandpass',1300,1.5);o.connect(f);env(f,.7,.04,1.3,t0).connect(mPan);o.start(t0);v.start(t0);o.stop(t0+1.5);v.stop(t0+1.5);
   const s=src(),hf=bq('highpass',2500,.7);s.connect(hf);env(hf,.3,.02,.9,t0).connect(mPan);s.start(t0,0,1)}
-function scream(){if(!ac)return;const t0=ac.currentTime;
+function scream(){if(!ac)return;if(sfx('scream',.9))return;const t0=ac.currentTime;
   [300,415,622,880].forEach((f0,i)=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f0*.45,t0+1.5);
     const v=ac.createOscillator();v.frequency.value=23+i*4;const vg=ac.createGain();vg.gain.value=f0*.08;v.connect(vg);vg.connect(o.frequency);
     env(o,.22,.01,1.5,t0).connect(out(.6));o.start(t0);v.start(t0);o.stop(t0+1.7);v.stop(t0+1.7)});
   const s=src();env(s,.5,.005,1.4,t0).connect(out(.4));s.start(t0,0,1.6)}
 function thump(p){const t0=ac.currentTime;[0,.17].forEach((d,i)=>{const o=ac.createOscillator();o.frequency.setValueAtTime(62,t0+d);o.frequency.exponentialRampToValueAtTime(32,t0+d+.15);env(o,(.25+p*.6)*(i?.6:1),.01,.18,t0+d).connect(master);o.start(t0+d);o.stop(t0+d+.3)})}
-function ripSound(){if(!ac)return;const t0=ac.currentTime;screech();rumble(1,.9,700);
+function ripSound(){if(!ac)return;const t0=ac.currentTime;screech();rumble(1,.9,700);if(sfx('gore',1.1,0,null,.8)){sfx('gore',.8,0,null,1.1);return}
   const s=src(),f=bq('lowpass',1800,.8);s.connect(f);env(f,.7,.005,.7,t0).connect(out(.8));s.start(t0,0,.9);
   [420,1130,1870,2650].forEach((fr,i)=>{const o=ac.createOscillator();o.frequency.value=fr*(0.97+Math.random()*.06);env(o,.12/(i+1),.003,1.2,t0+.02).connect(out(.9));o.start(t0);o.stop(t0+1.4)});
   const k=ac.createOscillator();k.frequency.setValueAtTime(90,t0);k.frequency.exponentialRampToValueAtTime(35,t0+.6);env(k,.6,.003,.7,t0).connect(master);k.start(t0);k.stop(t0+.8)}
-function goreSound(p){if(!ac)return;const t0=ac.currentTime,o=out(.7,0);
+function goreSound(p){if(!ac)return;if(sfx('gore',.9))return;const t0=ac.currentTime,o=out(.7,0);
   for(let i=0;i<5;i++){const s=src(),f=bq('bandpass',300+Math.random()*600,1.5);s.connect(f);env(f,.35,.01,.25+Math.random()*.3,t0+i*.09).connect(o);s.start(t0+i*.09,Math.random(),.6)}
   for(let i=0;i<4;i++){const s=src(),f=bq('highpass',2500,.7);s.connect(f);env(f,.4,.001,.05,t0+.05+i*.11).connect(o);s.start(t0+.05+i*.11,Math.random(),.08)}
   const k=ac.createOscillator();k.frequency.setValueAtTime(110,t0);k.frequency.exponentialRampToValueAtTime(40,t0+.6);env(k,.45,.01,.6,t0).connect(o);k.start(t0);k.stop(t0+.8)}
-let snapT=0;function snapSound(){if(!ac||t-snapT<.05)return;snapT=t;const t0=ac.currentTime,s=src(),f=bq('bandpass',900+Math.random()*900,3);s.connect(f);env(f,.18,.002,.12,t0).connect(out(.4,(Math.random()-.5)));s.start(t0,Math.random(),.15)}
-function doorCreak(){if(!ac)return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(320,t0);o.frequency.linearRampToValueAtTime(240,t0+.5);
+let snapT=0;function snapSound(){if(!ac||t-snapT<.05)return;snapT=t;if(sfx('snap',.7,(Math.random()-.5)))return;const t0=ac.currentTime,s=src(),f=bq('bandpass',900+Math.random()*900,3);s.connect(f);env(f,.18,.002,.12,t0).connect(out(.4,(Math.random()-.5)));s.start(t0,Math.random(),.15)}
+function doorCreak(){if(!ac)return;if(sfx('door',.7))return;const t0=ac.currentTime,o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(320,t0);o.frequency.linearRampToValueAtTime(240,t0+.5);
   const f=bq('bandpass',1100,9);o.connect(f);env(f,.08,.05,.5,t0).connect(out(.3));o.start(t0);o.stop(t0+.7)}
 // footsteps: a heel strike then a toe roll, shaped by the surface you are on (tile, school lino, wet concrete, carpet). Real recordings are used if downloaded.
 const SURFSND=[{f:2600,q:.9,body:90,click:.5,tail:.07},{f:3200,q:1.1,body:110,click:.6,tail:.05,squeak:.08},{f:1500,q:.8,body:80,click:.3,tail:.09},{f:650,q:.7,body:70,click:.05,tail:.04},{f:1900,q:1,body:95,click:.35,tail:.05,squeak:.05},{f:900,q:.6,body:55,click:.04,tail:.14},{f:1600,q:.8,body:80,click:.45,tail:.12},{f:2300,q:1,body:100,click:.5,tail:.08},{f:2000,q:.9,body:90,click:.42,tail:.05}];
