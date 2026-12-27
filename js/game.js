@@ -1393,7 +1393,7 @@ function inflateRaw(src,outLen){
 }
 
 let MODEL_BYTES=null;
-function modelData(name){const o=MODELS[name];if(o.D)return o.D;
+function modelData(name){const o=MODELS[name];if(!o)throw new Error('model "'+name+'" is missing: js/models.js on the site is older than js/game.js. Upload js/models.js too.');if(o.D)return o.D;
   if(!MODEL_BYTES){const b=atob(MODEL_Z),z=new Uint8Array(b.length);for(let i=0;i<b.length;i++)z[i]=b.charCodeAt(i);MODEL_BYTES=inflateRaw(z,MODEL_RAW)}
   const n=o.n,np=n*3,ni=o.t*3,B=MODEL_BYTES,a=o.o,pos=new Float32Array(np),idx=new Uint16Array(ni),Q=(1<<MODEL_BITS)-1;
   // positions and indices are stored as running differences, split into low and high byte planes (which compress far better)

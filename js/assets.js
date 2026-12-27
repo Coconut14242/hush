@@ -8,7 +8,7 @@
   const bar=p=>{if(fill)fill.style.width=Math.round(p*100)+'%'};
   const finish=()=>{bar(1);if(!boot)return;boot.classList.add('gone');setTimeout(()=>{boot.style.display='none'},800)};
   const start=()=>{bar(.96);
-    setTimeout(()=>{const s=document.createElement('script');s.src='js/game.js';
+    setTimeout(()=>{const s=document.createElement('script');s.src='js/game.js?v=1798367625';
       s.onload=()=>setTimeout(finish,60);s.onerror=()=>{B.err('could not load js/game.js');finish()};
       document.body.appendChild(s)},60)};
   async function run(){
