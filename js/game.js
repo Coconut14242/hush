@@ -915,7 +915,7 @@ function updateGT(dt){
   bodySpeed=0;
   if(vhist.length>1){let T=0;for(let i=1;i<vhist.length;i++)T+=vhist[i].dt;const a=vhist[0],b=vhist[vhist.length-1];
     if(T>0){tA.set((b.x-a.x)/T,(b.y-a.y)/T,(b.z-a.z)/T);bodySpeed=tA.length();
-      if(anyTouch&&bodySpeed>GT.LIMIT){const cap=GT.MAX_JUMP*(isMonLocal()?MON.ARM:1);V.copy(tA).multiplyScalar(Math.min(GT.MULT,cap/bodySpeed))}}}
+      if(anyTouch&&bodySpeed>GT.LIMIT){const mon=isMonLocal(),cap=GT.MAX_JUMP*(mon?1.75:1);V.copy(tA).multiplyScalar(Math.min(GT.MULT*(mon?1.2:1),cap/bodySpeed))}}}
   if(ground&&!anyTouch){const f=Math.exp(-GT.FRICTION*dt);V.x*=f;V.z*=f}
   camera.getWorldPosition(hw);yaw=headYaw();pos.set(hw.x,hw.y-restH(),hw.z);
   if(hw.y<-4||hw.y>NL*FH+2){pos.set(SPAWN.x,SPAWN.y,SPAWN.z);vrPlace()}
@@ -1094,7 +1094,7 @@ function buildApe(withHead,ci){
   // a round, chubby little ape body (sculpted), fur takes the player's colour
   const hfT=holeMat(fur),hsT=holeMat(mCute);A.holeT=[hfT,hsT];A.furX=[hfT];
   {const[up,lo]=splitGeo('sBody',-.04);A.upper=new THREE.Mesh(up,[hfT,hsT,hsT,hsT]);torso.add(A.upper);A.lower=new THREE.Mesh(lo,[hfT,hsT,hsT,hsT]);torso.add(A.lower)}
-  if(withHead){const h=new THREE.Group();A.g.add(h);A.head=h;
+  if(withHead){const h=new THREE.Group();h.scale.setScalar(1.12);A.g.add(h);A.head=h;
     // big round head, ears, light face and huge glossy eyes
     const hfH=holeMat(fur),hsH=holeMat(mCute);A.holeH=[hfH,hsH];A.furX.push(hfH);A.headMesh=new THREE.Mesh(modelGeo('sHead'),[hfH,hsH,hsH,hsH]);h.add(A.headMesh);
     for(const s of[-1,1]){blob(.037,.039,.03,mEyeG,s*.06,.02,-.162,h);blob(.009,.01,.004,mShine,s*.049,.036,-.19,h);blob(.004,.004,.002,mShine,s*.066,.008,-.191,h)}
@@ -2007,6 +2007,12 @@ const mkMats=(fur,skin)=>{const raw=mRaw,b=mBone,a=[fur,skin,raw,b,mRubber,mDark
 const MK={1:mkMats(M_(0x4a3830,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x8a6458,.6)),
           2:mkMats(M_(0x3c3a32,.95,0,{map:bloodFurT,bumpMap:furT,bumpScale:.04}),M_(0x7a6656,.6)),
           3:mkMats(M_(0x5a2a1e,.85,0,{map:burnT}),M_(0xa06050,.5,0,{map:burnT,bumpMap:burnT,bumpScale:.02}))};
+// a big bloodshot eye: veined white, a sick yellow iris and a pinprick pupil, looking straight ahead
+const eyeT=(()=>{const r=rng(311),[c,g]=mk(256,128);g.fillStyle='#e8dccc';g.fillRect(0,0,256,128);g.strokeStyle='rgba(170,20,15,.75)';
+  for(let i=0;i<40;i++){let x=r()<.5?0:256,y=r()*128;g.lineWidth=.6+r()*1.6;g.beginPath();g.moveTo(x,y);for(let j=0;j<8;j++){x+=(x<128?1:-1)*(8+r()*14);y+=(r()-.5)*14;g.lineTo(x,y)}g.stroke()}
+  stain(g,128,64,60,'rgba(150,40,30,',.25);return tex(c)})(),mEyeMon=new THREE.MeshStandardMaterial({map:eyeT,roughness:.25}),mIris=M_(0x8a7a10,.3,0,{emissive:0x5a4a00,emissiveIntensity:.8}),mPupil2=M_(0x000000,.1);
+function monEye(r){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),mEyeMon);b.rotation.y=Math.PI/2;g.add(b);
+  const ir=new THREE.Mesh(new THREE.CircleGeometry(r*.42,20),mIris);ir.position.z=-r*.985;ir.rotation.y=Math.PI;g.add(ir);const pu=new THREE.Mesh(new THREE.CircleGeometry(r*.12,12),mPupil2);pu.position.z=-r*.99;pu.rotation.y=Math.PI;g.add(pu);return g}
 function anchor2(p,x,y,z){const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);return o}
 // a long blade along +Y, edges facing forward and back
 function sword(len,w){const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(-w*.42,len*.72);sh.lineTo(0,len);sh.lineTo(w*.5,len*.8);sh.lineTo(w/2,0);sh.closePath();
@@ -2025,10 +2031,11 @@ function flamer(){const g=new THREE.Group();cyl(.075,.085,.76,mGunR,0,.4,0,g,16)
 function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K.a[0],tear:null,bodyYaw:0,head:null,tag:null,mon:true,sw:.34,sd:.3,td:.62,kind,blades:[]};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;torso.add(new THREE.Mesh(modelGeo('bBody'+kind),K.a));
   if(withHead){const h=new THREE.Group();A.g.add(h);A.head=h;h.add(new THREE.Mesh(modelGeo('bHead'+kind),K.a));
-    if(kind===1){const fs=sword(.82,.13);fs.position.set(0,.15,-.16);fs.quaternion.setFromUnitVectors(UPV,_v.set(0,.5,-.87).normalize());h.add(fs);A.blades.push(fs)}
-    if(kind===2){const sc=cyl(.03,.035,.08,mGunM,-.075,.03,-.22,h,12);sc.rotation.x=Math.PI/2;const ln=cyl(.022,.022,.01,mLensR,-.075,.03,-.262,h,12);ln.rotation.x=Math.PI/2}
-    if(kind===3){for(const sd of[-1,1]){const f=cyl(.055,.055,.09,mRubber,sd*.12,-.15,-.27,h,14);f.rotation.set(Math.PI/2,0,sd*.5);const gl=cyl(.04,.04,.008,mGoggle,sd*.075,.04,-.302,h,16);gl.rotation.x=Math.PI/2}}}
-  const right=kind===1||kind===2||kind===3?'bArmS':'mArm',left=kind===1?'bArmS':'mArm';
+    for(const ex of kind===1?[-.095]:kind===2?[.095]:[]){const e=monEye(.056);e.position.set(ex,.04,-.243);h.add(e);A.eyes=(A.eyes||[]).concat(e)}
+    if(kind===1){const fs=sword(.86,.13);fs.position.set(0,.19,-.2);fs.quaternion.setFromUnitVectors(UPV,_v.set(0,.5,-.87).normalize());h.add(fs);A.blades.push(fs)}
+    if(kind===2){const sc=cyl(.048,.056,.12,mGunM,-.095,.04,-.26,h,14);sc.rotation.x=Math.PI/2;const ln=cyl(.038,.038,.01,mLensR,-.095,.04,-.322,h,14);ln.rotation.x=Math.PI/2;for(let i=0;i<3;i++){const sw=box(.02,.012,.06,mGunR,-.05+i*.01,.1-i*.035,-.24,h);sw.rotation.z=.6}}
+    if(kind===3){for(const sd of[-1,1]){const f=cyl(.07,.07,.11,mRubber,sd*.16,-.21,-.36,h,14);f.rotation.set(Math.PI/2,0,sd*.5);const gl=cyl(.052,.052,.01,mGoggle,sd*.095,.05,-.372,h,18);gl.rotation.x=Math.PI/2}}}
+  const right='bArmS',left=kind===1?'bArmS':'bArmC';
   A.arms={right:buildArm(A,1,true,right,right==='bArmS'?K.sk:K.claw),left:buildArm(A,-1,true,left,left==='bArmS'?K.sk:K.claw)};
   if(kind===1)for(const k of['right','left']){const sw=sword(1.15,.17);sw.position.y=.05;A.arms[k].hand.add(sw);A.blades.push(sw)}
   if(kind===2){A.gun=gun();A.gun.position.y=.04;A.arms.right.hand.add(A.gun);
@@ -2056,19 +2063,34 @@ function btnFrame(dt){BTN.cd-=dt;const l=levelOf(pos.y);BTN.aim=null;
 
 /* ---------- the monster room: a statue of each monster; choose the one you play when it's your turn ---------- */
 const MROOM=[];
-{const l=LOBBY_L,y0=l*FH,ring=k=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.95,.04,8,40),M_(0x400000,.4,0,{emissive:0xff2a1a,emissiveIntensity:0}));m.rotation.x=Math.PI/2;return m};
- [39,45,51,57].forEach((x,k)=>{const z=60.4,pl=new THREE.Group();pl.position.set(x,y0,z);G[l].add(pl);cyl(1,1.1,.3,mConcP,0,.15,0,pl,32);const rg=ring(k);rg.position.y=.31;pl.add(rg);
-   colliders.push({l,h:.3,x0:x-1.1,x1:x+1.1,z0:z-1.1,z1:z+1.1});
-   if(k===0){// The Hollow, posed hunched with its arms hanging
-     const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);scene.add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
-     const hd=new THREE.Group();hd.position.set(0,1.08,.83);b.add(hd);hd.add(new THREE.Mesh(modelGeo('mHead'),MON_MATS));g.updateMatrixWorld(true);
-     for(const s2 of[-1,1]){const c=sculptLimb('mArm',-s2,MON_SK);scene.add(c.mesh);curlLimb(c,-s2,.55,.6,.5);const S2=g.localToWorld(new THREE.Vector3(s2*.5,.82,.35)),E2=g.localToWorld(new THREE.Vector3(s2*.62,.42,.62)),W2=g.localToWorld(new THREE.Vector3(s2*.55,.08,.95));
-       frameQ(QW,E2,W2,_v.set(-1,0,0));poseLimb(c,S2,E2,W2,QW,.92*1.22)}}
-   else{const B=buildBrute(k,true);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+1.2,z),0,1,null,null,true)}
-   const lb=lab2([MONSTERS[k].name,MONSTERS[k].desc],1.7);lb.position.set(x,y0+3.05,z);G[l].add(lb);
-   MROOM.push({k,ring:rg,btn:addButton(l,x,z-2.1,'CHOOSE',()=>{myMon=k;try{localStorage.setItem('hush-mon',k)}catch(e){}showFloor('When it is your turn, you will be '+MONSTERS[k].name+'.');profileChanged()},0x9a2a1e,MONSTERS[k].name)})});
- addButton(l,38,34.5,'SANDBOX',()=>enterSandbox(),0x2a6aba,'parkour, dummies, monsters')}
-function mroomFrame(){for(const R of MROOM)R.ring.material.emissiveIntensity=R.k===myMon?1.4+Math.sin(t*3)*.3:0}
+function statue(l,x,z,k,onPick){const y0=l*FH,pl=new THREE.Group();pl.position.set(x,y0,z);G[l].add(pl);cyl(1,1.1,.3,mConcP,0,.15,0,pl,32);
+  const rg=new THREE.Mesh(new THREE.TorusGeometry(.95,.04,8,40),M_(0x400000,.4,0,{emissive:0xff2a1a,emissiveIntensity:0}));rg.rotation.x=Math.PI/2;rg.position.y=.31;pl.add(rg);
+  colliders.push({l,h:.3,x0:x-1.1,x1:x+1.1,z0:z-1.1,z1:z+1.1});
+  if(k===0){const g=new THREE.Group();g.position.set(x,y0+.3,z);g.rotation.y=Math.PI;g.scale.setScalar(.92);scene.add(g);const b=new THREE.Group();g.add(b);b.add(new THREE.Mesh(modelGeo('mBody'),MON_MATS));
+    const hd=new THREE.Group();hd.position.set(0,1.08,.83);b.add(hd);hd.add(new THREE.Mesh(modelGeo('mHead'),MON_MATS));g.updateMatrixWorld(true);
+    for(const s2 of[-1,1]){const c=sculptLimb('mArm',-s2,MON_SK);scene.add(c.mesh);curlLimb(c,-s2,.55,.6,.5);const S2=g.localToWorld(new THREE.Vector3(s2*.5,.82,.35)),E2=g.localToWorld(new THREE.Vector3(s2*.62,.42,.62)),W2=g.localToWorld(new THREE.Vector3(s2*.55,.08,.95));
+      frameQ(QW,E2,W2,_v.set(-1,0,0));poseLimb(c,S2,E2,W2,QW,.92*1.22)}}
+  else{const B=buildBrute(k,true);B.g.visible=true;poseApe(B,new THREE.Vector3(x,y0+.3+1.2,z),0,1,null,null,true)}
+  const lb=lab2([MONSTERS[k].name,MONSTERS[k].desc],1.7);lb.position.set(x,y0+3.05,z);G[l].add(lb);
+  const R={k,l,ring:rg,btn:addButton(l,x,z-2.1,'CHOOSE',()=>onPick(k),0x9a2a1e,MONSTERS[k].name)};MROOM.push(R);return R}
+const pickMon=k=>{myMon=k;try{localStorage.setItem('hush-mon',k)}catch(e){}showFloor('When it is your turn, you will be '+MONSTERS[k].name+'.');profileChanged()};
+[39,45,51,57].forEach((x,k)=>statue(LOBBY_L,x,60.4,k,pickMon));
+// portals: walk into one to go to the sandbox and back
+const PORTALS=[];
+function addPortal(l,x,z,rotY,label,col,fn){const g=new THREE.Group();g.position.set(x,l*FH,z);g.rotation.y=rotY;G[l].add(g);
+  const mat=new THREE.ShaderMaterial({uniforms:{t:{value:0},c:{value:new THREE.Color(col)}},transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float t;uniform vec3 c;varying vec2 vU;void main(){vec2 p=vU*2.-1.;p.y*=.8;float r=length(p),a=atan(p.y,p.x);float sw=sin(a*4.+r*14.-t*3.)*.5+.5;float e=smoothstep(1.,.72,r);gl_FragColor=vec4(c*(.35+sw*.8)*e+vec3(1.)*pow(max(0.,1.-r),5.)*.8,e*.95);}'});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.6),mat);m.position.set(0,1.32,.04);m.userData.dyn=true;g.add(m);
+  for(const[w,h,px,py]of[[.18,2.9,-1.14,1.45],[.18,2.9,1.14,1.45],[2.46,.18,0,2.82]])box(w,h,.16,mBtnPole,px,py,.06,g);
+  const lb=lab2([label,''],1.4);lb.position.set(0,3.25,.2);g.add(lb);const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloT,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.35}));halo.scale.set(4,4,1);halo.position.set(0,1.3,.3);g.add(halo);
+  PORTALS.push({l,x,z,mat,fn,armed:true})}
+addPortal(LOBBY_L,55.5,35.96,Math.PI,'SANDBOX',0x3a8aff,()=>enterSandbox());
+addPortal(SANDBOX_L,44,4.04,0,'LOBBY',0xff7a2a,()=>toLobby());
+function portalFrame(){for(const P of PORTALS){P.mat.uniforms.t.value=t;if(levelOf(pos.y)!==P.l)continue;const d=Math.hypot(pos.x-P.x,pos.z-P.z);
+  if(d<.95&&P.armed&&running&&!hidden){P.armed=false;whoosh();P.fn()}else if(d>2.2)P.armed=true}}
+function whoosh(){if(!ac)return;const t0=ac.currentTime,s2=src(),f=bq('bandpass',400,1);f.frequency.exponentialRampToValueAtTime(2400,t0+.5);s2.connect(f);env(f,.4,.05,.6,t0).connect(out(.6));s2.start(t0,0,.8)}
+function mroomFrame(){portalFrame();for(const R of MROOM){const on=R.l===SANDBOX_L?(game==='sandbox'&&myRole==='monster'&&monKind===R.k):R.k===myMon;R.ring.material.emissiveIntensity=on?1.4+Math.sin(t*3)*.3:0}}
 
 /* ---------- sandbox: a tall training hall with a parkour course, dummies to practise on, and every monster to try ---------- */
 const SBSPAWN={x:20,y:SANDBOX_L*FH,z:14};
@@ -2083,6 +2105,9 @@ const SBSPAWN={x:20,y:SANDBOX_L*FH,z:14};
  pk(30,60,8,8,.6);pk(30,60,5,5,1.2,0,mB);pk(30,60,2.4,2.4,1.8);
  const bt=(x,label,fn,col,sub)=>addButton(l,x,6.6,label,fn,col,sub);
  bt(9,'SPAWN DUMMY',()=>spawnNPC(),0x3a9a5a,'a survivor to practise on');bt(12,'SPAWN 5',()=>{for(let i=0;i<5;i++)spawnNPC()},0x3a9a5a,'five more');bt(15,'CLEAR',()=>clearNPCs(),0x8a8a8a,'remove all dummies');
+
+ pk(55.5,68,.3,11,3.2,0,mB);pk(92.5,68,.3,11,3.2,0,mB);[62,70,78,86].forEach((x,k)=>statue(l,x,73.6,k,kk=>{pickMon(kk);sandboxAs(kk)}));
+ {const sg=lab2(['MONSTER SELECT','press CHOOSE to become one'],3);sg.position.set(74,y0+4.6,70);G[l].add(sg)}
  bt(20,'SURVIVOR',()=>sandboxAs(-1),0xd8a040,'play as an ape');[0,1,2,3].forEach(k=>bt(23+k*3,MONSTERS[k].name,()=>sandboxAs(k),0x9a2a1e,'play as this monster'));bt(37,'LOBBY',()=>toLobby(),0x2a6aba,'back to the lobby')}
 function enterSandbox(){if(game==='play')return;clearGore();clearNPCs();HOLD.v=null;game='sandbox';myRole='survivor';monKind=0;deadSet.clear();setMonsterLook(false);flashOn=true;
   teleport(SBSPAWN,0);showFloor('Sandbox: climb the course, spawn dummies, try every monster.');mpStatus('In the sandbox. Press LOBBY to go back.')}
