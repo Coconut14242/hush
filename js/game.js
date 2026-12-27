@@ -1346,10 +1346,13 @@ const furT=tex(furTex(),2,2),furTB=tex(furTex(true),2,2),faceT=tex(skinTexA());
 const mFurBase=new THREE.MeshStandardMaterial({map:furTB,bumpMap:furT,bumpScale:.035,roughness:.85});
 const mFace=new THREE.MeshStandardMaterial({map:faceT,bumpMap:faceT,bumpScale:.02,roughness:.52,color:0xffffff});
 const mPalm=mFace;
-const mCute=new THREE.MeshStandardMaterial({map:furTB,bumpMap:furT,bumpScale:.03,color:0xd2d0ca,roughness:.85}),mCuteSk=mCute.clone();mCuteSk.skinning=true;
+const mCute=new THREE.MeshStandardMaterial({map:furTB,bumpMap:furT,bumpScale:.03,color:0x7d7b77,roughness:.92}),mCuteSk=mCute.clone();mCuteSk.skinning=true;
 // an eyeball (r .054) with its dark iris cap facing forward (-Z)
 const EYEB=new THREE.SphereGeometry(.054,28,20),IRIS=(()=>{const g=new THREE.SphereGeometry(.0545,28,12,0,Math.PI*2,0,.64);g.rotateX(-Math.PI/2);return g})(),mMouthIn=new THREE.MeshBasicMaterial({color:0x050404});
 const mCrease=new THREE.MeshStandardMaterial({color:0x2e2c2a,roughness:.9}),mScl=new THREE.MeshStandardMaterial({color:0xf0ede6,roughness:.3}),SMZ=[-.1588,-.1605,-.1618,-.1628,-.1635,-.1638,-.164,-.1638,-.1635,-.1628,-.1618,-.1605,-.1588];
+const SURV={eyes:[{p:[-.0607,.0471,-.1343],n:[-.1684,.2445,-.9549],r:[.0277,.037,.0116]},{p:[.0607,.0471,-.1342],n:[.1816,.2411,-.9534],r:[.0277,.037,.0116]}],
+  mouth:[0,-.019,-.1525],sw:.109,sd:.208,wrist:.0805};
+const mEyeB=new THREE.MeshBasicMaterial({color:0x070707});
 const mEyeG=new THREE.MeshStandardMaterial({color:0x020202,roughness:.12,metalness:0}),mShine=new THREE.MeshBasicMaterial({color:0xffffff});
 const mNail=new THREE.MeshStandardMaterial({color:0x3c3632,roughness:.28,metalness:.05});
 const mEye=new THREE.MeshStandardMaterial({color:0x2a160a,roughness:.06});
@@ -1450,33 +1453,25 @@ function poseLimb(C,S,E,W,QW,sc){const b=C.bones;_hxv.set(1,0,0).applyQuaternion
 function curlLimb(C,side,ci,cm,th){const B=C.bones;B[3].rotation.z=side*ci;B[4].rotation.z=side*ci*1.3;B[6].rotation.z=side*cm;B[7].rotation.z=side*cm*1.3;
   B[9].rotation.set(-th*.55,0,side*(.12+th*.45));B[10].rotation.z=side*th*.8}
 function buildArm(A,side,mon,name,mats){
-  const limb=sculptLimb(name||(mon?'mArm':'sArm'),side,mats||(mon?MON_SK:[A.furSk,A.furSk,A.furSk,A.furSk]));A.g.add(limb.mesh);
+  const limb=sculptLimb(name||(mon?'mArm':'sArm'),side,mats||(mon?MON_SK:[A.furSk,mCuteSk,mCuteSk,mCuteSk]));A.g.add(limb.mesh);
   const hand=new THREE.Group();A.g.add(hand);let rigid=null;
   // a solid copy of the hand, only shown when the arm is torn off
-  if(!mon){rigid=new THREE.Mesh(handGeo(side<0),[A.fur,A.fur,A.fur,A.fur]);rigid.visible=false;hand.add(rigid)}
-  if(!mon&&side>0){const band=new THREE.Mesh(new THREE.TorusGeometry(.054,.011,8,28),mBand);band.rotation.x=Math.PI/2;band.position.y=-.012;hand.add(band);
-    box(.015,.02,.03,new THREE.MeshStandardMaterial({color:0x8a1d14,roughness:.6}),.064,-.012,0,hand)}
+  if(!mon){rigid=new THREE.Mesh(handGeo(side<0),[A.fur,mCute,mCute,mCute]);rigid.visible=false;hand.add(rigid)}
+  if(!mon&&side>0){const band=new THREE.Mesh(new THREE.TorusGeometry(SURV.wrist+.002,.008,8,28),mBand);band.rotation.x=Math.PI/2;band.position.y=-.012;hand.add(band);
+    box(.015,.02,.03,new THREE.MeshStandardMaterial({color:0x8a1d14,roughness:.6}),SURV.wrist+.016,-.012,0,hand)}
   return{side,limb,chain:limb,hand,rigid,tip:limb.bones[5],trig:0,grp:0,thumb:0,sp:new THREE.Vector3(),jS:new THREE.Vector3(),jE:new THREE.Vector3(),jW:new THREE.Vector3()};
 }
 // a copy of a material that can have up to four bullet tunnels cut through it (in the mesh's own space), with raw flesh around each hole
-const FACE_T=(()=>{const W=512,[c,g]=mk(W,W),X=x=>(x+.16)/.32*W,Y=y=>(.195-y)/.32*W,SK=(px,py)=>[(780-px)*.000345,(650-py)*.000345+.035];
+const FACE_T=(()=>{const W=512,[c,g]=mk(W,W),X=x=>(x+.16)/.32*W,Y=y=>(.195-y)/.32*W;
   const ft=furTex(true);g.drawImage(ft,0,0,W,W);
-  // pencil shading just inside the outline of the face, and round each eye
-  const f2=(x,y)=>{let d=Math.min(Math.hypot(x-.0716,y-.0488)-.0735,Math.hypot(x+.0716,y-.0488)-.0735);const sm=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b*(1-h)+a*h-k*h*(1-h)};
-    d=sm(d,(Math.hypot(x/.142,(y+.018)/.075)-1)*.075,.012);return sm(d,(Math.hypot(x/.126,(y+.06)/.048)-1)*.048,.012)};
-  const id=g.getImageData(0,0,W,W),D=id.data;for(let py=0;py<W;py++)for(let px=0;px<W;px++){const x=px/W*.32-.16,y=.195-py/W*.32,d=f2(x,y);let k=0;if(d<0&&d>-.012)k=Math.max(k,(1-(-d)/.012)*.55);
-      for(const ex of[.0716,-.0716]){const de=Math.hypot(x-ex,y-.0488)-.057;if(de>0&&de<.008)k=Math.max(k,(1-de/.008)*.6)}
-      if(k>0){const j=(py*W+px)*4;D[j]*=1-k;D[j+1]*=1-k;D[j+2]*=1-k}}
-  g.putImageData(id,0,0);
-  // the smile: a thin pencil line, a little lower in the middle, its right end curling up into the cheek
-  const pts=[[470,935],[560,952],[660,963],[770,968],[880,962],[980,950],[1045,936],[1062,926]].map(p=>SK(p[0],p[1]));
-  g.lineCap='round';g.lineJoin='round';for(const[lw,col]of[[6,'rgba(60,56,52,.35)'],[3.4,'rgba(34,32,30,.95)']]){g.lineWidth=lw;g.strokeStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
-  // a soft shadow under the lip
-  {const[x0,y0]=SK(770,1000),gr=g.createRadialGradient(X(x0),Y(y0),2,X(x0),Y(y0),95);gr.addColorStop(0,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,W)}
-  // nostrils
-  for(const[px,py]of[[680,835],[820,840]]){const[x,y]=SK(px,py);g.fillStyle='rgba(24,22,20,.95)';g.beginPath();g.ellipse(X(x),Y(y),5,7,0,0,7);g.fill();g.fillStyle='rgba(120,116,110,.6)';g.beginPath();g.ellipse(X(x)+1.5,Y(y)-2,1.6,2.2,0,0,7);g.fill()}
+  // the mouth: a flat, blank line across the muzzle, tapering at the ends (head space, from Survivor.blend)
+  const sy=x=>-.019+.0012*(x/.05)**2;g.lineCap='round';
+  for(let i=0;i<40;i++){const x0=-.05+.1*i/40,x1=x0+.1/40,u=(i+.5)/40,w=2+5.6*Math.sin(Math.PI*u)**.6;
+    g.strokeStyle='rgba(22,14,12,.96)';g.lineWidth=w;g.beginPath();g.moveTo(X(x0),Y(sy(x0)));g.lineTo(X(x1),Y(sy(x1)));g.stroke()}
+  // two little nostrils above it
+  for(const sx of[-1,1]){g.fillStyle='rgba(22,14,12,.96)';g.beginPath();g.ellipse(X(sx*.0139),Y(.01),8.5,6,0,0,7);g.fill()}
   return tex(c)})();
-const mFaceBase=new THREE.MeshStandardMaterial({map:FACE_T,bumpMap:furT,bumpScale:.02,color:0xbab8b2,roughness:.85});
+const mFaceBase=new THREE.MeshStandardMaterial({map:FACE_T,bumpMap:furT,bumpScale:.02,color:0x7d7b77,roughness:.92});
 // the face material: the bullet-hole shader, plus the painted face projected flat onto the front of the head
 function faceHoleMat(){const m=holeMat(mFaceBase),pre=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{pre(sh,r);
   sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','vec4 texelColor=texture2D(map,vec2((vObj.x+.16)/.32,(vObj.y+.125)/.32));texelColor=mapTexelToLinear(texelColor);diffuseColor*=texelColor;')};
@@ -1490,7 +1485,7 @@ function holeMat(base){const m=base.clone(),U={hA:{value:[0,1,2,3].map(()=>new T
   m.customProgramCacheKey=()=>'hush-hole';return m}
 function buildApe(withHead,ci){
   const fur=mFurBase.clone(),furSk=mFurBase.clone();furSk.skinning=true;
-  const A={g:new THREE.Group(),fur,furSk,tear:null,bodyYaw:0,head:null,tag:null,tagC:null,key:''};scene.add(A.g);
+  const A={g:new THREE.Group(),fur,furSk,tear:null,bodyYaw:0,head:null,tag:null,tagC:null,key:'',sw:SURV.sw,sd:SURV.sd};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;
   // a round, chubby little ape body (sculpted), fur takes the player's colour
   const hfT=holeMat(fur),hsT=holeMat(mCute);A.holeT=[hfT,hsT];A.furX=[hfT];
@@ -1498,15 +1493,14 @@ function buildApe(withHead,ci){
   if(withHead){const h=new THREE.Group();h.scale.setScalar(1.35);A.g.add(h);A.head=h;
     // big round head, ears, light face and huge glossy eyes
     const hfH=holeMat(fur),hsH=faceHoleMat();A.holeH=[hfH,hsH];A.furX.push(hfH);A.headMesh=new THREE.Mesh(modelGeo('sHead'),[hfH,hsH,hsH,hsH]);h.add(A.headMesh);
-    // big dark eyes sitting in their grey rims, each with a bright shine
-    // eyeballs in sockets: they look around; the shines stay put (they are the light, not part of the eye)
-    A.eyes=[];for(const[s,sh]of[[1,[[-.014,.012,.0085],[.006,-.016,.004]]],[-1,[[.004,.015,.0085],[.018,-.016,.004]]]]){
-      const sock=new THREE.Group(),n=new THREE.Vector3(s*.36,.084,-.929).normalize();sock.position.set(s*.0644,.0471,-.1354);sock.quaternion.setFromUnitVectors(_v.set(0,0,-1),n);h.add(sock);
-      const ball=new THREE.Group();sock.add(ball);ball.add(new THREE.Mesh(EYEB,mScl));ball.add(new THREE.Mesh(IRIS,mEyeG));
-      for(const[dx,dy,r]of sh){const z=-Math.sqrt(Math.max(0,.0545*.0545-dx*dx-dy*dy));blob(r,r,.002,mShine,dx,dy,z-.0005,sock)}
+    // matte-black oval button eyes with a thin white rim, sitting on the face; talking makes them grow and pop out
+    A.eyes=[];for(const E0 of SURV.eyes){
+      const sock=new THREE.Group(),n=new THREE.Vector3(...E0.n).normalize();sock.position.set(...E0.p);sock.quaternion.setFromUnitVectors(_v.set(0,0,-1),n);h.add(sock);
+      const ball=new THREE.Group();sock.add(ball);const[rx,ry,rd]=E0.r;
+      blob(rx*1.16,ry*1.12,rd*.9,mScl,0,0,.0015,ball);blob(rx,ry,rd,mEyeB,0,0,-.0004,ball);
       A.eyes.push({sock,ball,base:sock.position.clone(),n,q:new THREE.Quaternion(),tq:new THREE.Quaternion()})}
-    A.mouthO=blob(.072,.03,.012,mMouthIn,0,-.077,-.121,h);A.mouthO.visible=false;A.tk=0;A.gazeT=0;A.gazeP=new THREE.Vector3()
-addNeck(A,[0,.3,.0],[0,-.1,-.01],.15,.135,furSk);A.td=.47;
+    A.mouthO=blob(.04,.004,.012,mMouthIn,0,SURV.mouth[1],SURV.mouth[2],h);A.mouthO.visible=false;A.tk=0;A.gazeT=0;A.gazeP=new THREE.Vector3()
+addNeck(A,[0,.26,.0],[0,-.03,.0],.12,.11,furSk);A.td=.47;
     const[c]=mk(256,64);A.tagC=c;A.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(c),transparent:true,depthWrite:false,fog:false}));A.tag.scale.set(.48,.12,1);A.g.add(A.tag)}
   A.arms={right:buildArm(A,1),left:buildArm(A,-1)};
   setApeLook(A,ci,'');A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});return A;
@@ -1548,15 +1542,14 @@ const synthH={p:new THREE.Vector3(),q:new THREE.Quaternion(),trig:0,grp:0,thumb:
 // the eyes look at whoever is nearest, and glance about when nobody is
 const _gz=new THREE.Vector3(),_gz2=new THREE.Vector3(),_gm=new THREE.Matrix4();
 function faceAnim(A,dt){const lv=A.talkLvl||0,k=Math.max(0,Math.min(1,(lv-.012)/.11));A.tk+=(k-A.tk)*Math.min(1,dt*(k>A.tk?22:9));const tk=A.tk;
-  A.mouthO.visible=tk>.04;if(A.mouthO.visible){A.mouthO.scale.set(.06+tk*.03,.004+tk*.036,.012);A.mouthO.position.y=-.077-tk*.012}
+  A.mouthO.visible=tk>.04;if(A.mouthO.visible){A.mouthO.scale.set(.036+tk*.014,.004+tk*.024,.012);A.mouthO.position.y=SURV.mouth[1]-tk*.011}
   A.gazeT-=dt;if(A.gazeT<=0){A.gazeT=.6+Math.random()*2.2;let best=null,bd=7;A.head.getWorldPosition(_gz);
     const cand=[];camera.getWorldPosition(_gz2);cand.push(_gz2.clone());for(const B of allApes())if(B!==A&&B.head&&B.g.visible)cand.push(B.head.position.clone());
     for(const c of cand){const d=c.distanceTo(_gz);if(d>.3&&d<bd){bd=d;best=c}}
     if(best&&Math.random()<.8)A.gazeP.copy(best);else{A.head.localToWorld(A.gazeP.set((Math.random()-.5)*1.6,(Math.random()-.5)*.8,-2))}}
-  for(const E of A.eyes){E.sock.scale.setScalar(1+tk*.55);E.sock.position.copy(E.base).addScaledVector(E.n,tk*.022);
+  for(const E of A.eyes){E.sock.scale.setScalar(1+tk*.42);E.sock.position.copy(E.base).addScaledVector(E.n,tk*.022);
     // turn the eyeball toward the target, at most ~30 degrees
-    E.sock.updateMatrixWorld(true);_gz.copy(A.gazeP);E.sock.worldToLocal(_gz);_gz.normalize();if(_gz.z>-.5){_gz.z=-.5;_gz.normalize()}
-    E.tq.setFromUnitVectors(_v.set(0,0,-1),_gz);E.ball.quaternion.slerp(E.tq,Math.min(1,dt*14))}}
+    }}
 function poseApe(A,hp,yw,dt,HL,HR,synth){
   let dy=yw-A.bodyYaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));A.bodyYaw+=dy*Math.min(1,dt*4);
   const c=Math.cos(A.bodyYaw),s=Math.sin(A.bodyYaw),Rx=c,Rz=-s,Fx=-s,Fz=-c,sw=A.sw||.22,sd=A.sd||.3,td=A.td||.5;
@@ -1601,12 +1594,12 @@ const HATS=[['NONE',null],
  ['BUNNY EARS',g=>{for(const sd of[-1,1]){blob(.035,.13,.02,mWhite,sd*.07,.3,0,g).rotation.z=-sd*.15;blob(.02,.1,.012,mPink,sd*.07,.3,-.012,g).rotation.z=-sd*.15}}],
  ['BIG BOW',g=>{for(const sd of[-1,1]){const c=new THREE.Mesh(new THREE.ConeGeometry(.06,.12,12),mPink);c.rotation.z=sd*Math.PI/2;c.position.set(.09+sd*.065,.2,.02);g.add(c)}blob(.03,.03,.03,mPink,.09,.2,.02,g)}]];
 const FACES=[['NONE',null],
- ['GLASSES',g=>{for(const sd of[-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.046,.006,6,20),mBlack);r.position.set(sd*.06,.02,-.205);g.add(r);box(.006,.006,.15,mBlack,sd*.105,.025,-.13,g)}box(.035,.006,.006,mBlack,0,.025,-.207,g)}],
- ['SUNGLASSES',g=>{for(const sd of[-1,1]){cyl(.048,.048,.01,mLens,sd*.06,.02,-.206,g,20).rotation.x=Math.PI/2;box(.006,.006,.15,mBlack,sd*.105,.05,-.13,g)}box(.21,.012,.012,mBlack,0,.06,-.205,g)}],
- ['MUSTACHE',g=>{for(const sd of[-1,1])blob(.04,.014,.014,mBrown,sd*.032,-.078,-.206,g).rotation.z=sd*.35}],
- ['CLOWN NOSE',g=>{blob(.03,.03,.03,mRedP,0,-.045,-.215,g)}],
+ ['GLASSES',g=>{for(const sd of[-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.046,.006,6,20),mBlack);r.position.set(sd*.0607,.047,-.17);g.add(r);box(.006,.006,.15,mBlack,sd*.105,.05,-.095,g)}box(.035,.006,.006,mBlack,0,.05,-.172,g)}],
+ ['SUNGLASSES',g=>{for(const sd of[-1,1]){cyl(.048,.048,.01,mLens,sd*.0607,.047,-.171,g,20).rotation.x=Math.PI/2;box(.006,.006,.15,mBlack,sd*.105,.07,-.096,g)}box(.21,.012,.012,mBlack,0,.08,-.17,g)}],
+ ['MUSTACHE',g=>{for(const sd of[-1,1])blob(.034,.012,.012,mBrown,sd*.028,-.006,-.162,g).rotation.z=sd*.35}],
+ ['CLOWN NOSE',g=>{blob(.026,.026,.026,mRedP,0,.012,-.175,g)}],
  ['BOW TIE',g=>{for(const sd of[-1,1]){const c=new THREE.Mesh(new THREE.ConeGeometry(.04,.08,10),mRedP);c.rotation.z=sd*Math.PI/2;c.position.set(sd*.04,-.2,-.13);g.add(c)}blob(.018,.018,.018,mRedP,0,-.2,-.13,g)}],
- ['BLUSH',g=>{for(const sd of[-1,1])blob(.03,.018,.006,mBlushC,sd*.1,-.035,-.16,g)}]];
+ ['BLUSH',g=>{for(const sd of[-1,1])blob(.026,.016,.006,mBlushC,sd*.085,.0,-.14,g)}]];
 const cosOf=(v,L)=>{v=Math.floor(+v);return v>=0&&v<L.length?v:0};
 myHat=cosOf(myHat,HATS);myFace=cosOf(myFace,FACES);
 function wearCos(A,h,f){if(!A.head)return;const key=h+'|'+f;if(A.cosKey===key)return;A.cosKey=key;

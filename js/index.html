@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUSH</title>
+<meta name="claude:search" content="HUSH: a multiplayer first-person horror game for the browser and Meta Quest VR, with Gorilla Tag style arm locomotion. Players start in a lobby with a wardrobe of hats and a mirror, vote on a map (a rotting hospital, a school, or flooded drains) and take turns being a blind creature that hunts the others by sound, picks them up and tears them apart. Hide in lockers and under beds, stay quiet, and talk over proximity voice chat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Rock+Salt&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1798375245">
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="grain" class="fx" width="192" height="120" style="width:100%;height:100%;opacity:.11;mix-blend-mode:screen"></canvas>
+<div class="fx" style="background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55) 75%,rgba(0,0,0,.95) 100%)"></div>
+<canvas id="splat" class="fx" width="512" height="512" style="width:100%;height:100%;opacity:0"></canvas>
+<div id="red" class="fx" style="opacity:0;background:radial-gradient(ellipse at center,rgba(110,0,0,0) 20%,rgba(140,0,0,.55) 65%,rgba(70,0,0,.97) 100%)"></div>
+<div id="hud" class="fx">
+  <div id="dot"></div>
+  <div id="prompt"></div>
+  <div id="floorName"></div>
+  <div id="mpInfo"></div>
+  <div id="hint">WASD walk · Shift run · C crouch · E hide · F flashlight</div>
+  <div id="stam"><i id="stamI"></i></div>
+  <div id="noise"><i style="height:6px"></i><i style="height:10px"></i><i style="height:14px"></i><i style="height:18px"></i><span id="noiseL">silent</span></div>
+  <button id="flashBtn" type="button">light</button>
+  <button id="crouchBtn" type="button">crouch</button>
+  <button id="hideBtn" type="button">hide</button>
+  <div class="stick" id="stick"><b id="knob"></b></div>
+</div>
+<div id="start">
+  <div id="card">
+    <h1 id="title">HUSH</h1>
+    <p id="sub">Something blind hunts by sound. Three places to die in: St. Aldric's Hospital, Hollow Creek School and The Drains.<br>Start in the lobby: vote for a map at the terminal, then play alone or with friends. Friends take turns being the creature.</p>
+    <div id="keys">
+      <span>W A S D</span><span>walk</span>
+      <span>mouse</span><span>look around</span>
+      <span>Shift</span><span>run (it hears everything)</span>
+      <span>C</span><span>crouch (it can barely hear you)</span>
+      <span>E</span><span>hide in lockers and under beds</span>
+      <span>F</span><span>flashlight</span>
+    </div>
+    <button id="go" type="button">Enter the lobby</button><button id="vr" type="button" disabled>Enter VR</button><p id="loadmsg"></p>
+    <div id="vrNote">Checking for a VR headset…</div>
+    <div id="extra"><button id="mic" type="button">Enable microphone</button><button id="gfx" type="button">Graphics: high</button></div>
+    <div class="note">Headphones recommended. Sound starts when you enter.</div>
+  </div>
+</div>
+
+<div id="boot" role="status" aria-label="Loading HUSH"><div id="bootTitle">HUSH</div><div id="bootBar"><i id="bootFill"></i></div></div>
+<pre id="errBox" hidden></pre>
+<script>
+// show anything that goes wrong while loading on the loading screen itself (there's no console on a headset)
+(function(){var B=window.HUSH_BOOT={quest:/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent),errs:[]};
+  function show(t){B.errs.push(t);var e=document.getElementById('errBox');if(!e)return;e.hidden=false;
+    var first=B.errs[0],more=B.errs.length-1,gpu='';try{var g=document.createElement('canvas').getContext('webgl'),x=g&&g.getExtension('WEBGL_debug_renderer_info');gpu=x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):''}catch(_){}
+    e.textContent='Something went wrong (tap to hide). Send a photo of this to whoever makes the game:\n\nFIRST ERROR: '+first+(more?'\n(+'+more+' more after it, caused by the first one)':'')+'\n\n'+navigator.userAgent.replace(/^Mozilla\/5\.0 /,'')+(gpu?'\n'+gpu:'');e.onclick=function(){e.hidden=true}}
+  B.err=show;window.addEventListener('error',function(ev){show((ev.message||'error')+(ev.filename?' @ '+ev.filename.split('/').pop()+':'+ev.lineno:''))});
+  window.addEventListener('unhandledrejection',function(ev){show('promise: '+((ev.reason&&ev.reason.message)||ev.reason))});
+  if(B.quest)document.documentElement.classList.add('quest');})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="js/models.js?v=1798375245"></script>
+<script src="js/assets.js?v=1798375245"></script>
+</body>
+</html>
+
