@@ -1,0 +1,45 @@
+/* HUSH styles */
+:root{color-scheme:dark;--bg:#020403;--ink:#c9d6bd;--acc:#a9cf86;--dim:#6f7d64;--red:#8e1d12}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.55 "Special Elite","Courier New",monospace;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.fx{position:fixed;inset:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#hud{opacity:0;transition:opacity .8s}
+#hud.on{opacity:1}
+#dot{position:fixed;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:rgba(200,220,190,.35)}
+#hint{position:fixed;left:0;right:0;bottom:34px;text-align:center;font-size:15px;color:var(--dim);transition:opacity 2s;padding:0 16px}
+#stam{position:fixed;left:50%;bottom:20px;width:140px;height:3px;margin-left:-70px;background:rgba(255,255,255,.06);transition:opacity .6s}
+#stam i{display:block;height:100%;width:100%;background:var(--acc);opacity:.6}
+#flashBtn{position:fixed;right:16px;top:16px;width:56px;height:56px;border-radius:50%;border:1px solid rgba(169,207,134,.4);background:rgba(10,20,10,.5);color:var(--acc);font:inherit;font-size:13px;display:none;pointer-events:auto}
+.stick{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;border:1px solid rgba(169,207,134,.25);display:none}
+.stick b{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(169,207,134,.25)}
+#prompt{position:fixed;left:0;right:0;bottom:76px;text-align:center;font-size:18px;color:var(--ink);text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;transition:opacity .2s;padding:0 16px}
+#noise{position:fixed;left:18px;bottom:14px;display:flex;align-items:flex-end;gap:3px;font-size:13px;color:var(--dim)}
+#noise i{width:5px;display:block;background:rgba(169,207,134,.15)}
+#noise i.on{background:var(--acc)}#noise i.hot{background:#c23a22}
+#noise span{margin-left:8px}
+#crouchBtn,#hideBtn{position:fixed;right:16px;border-radius:50%;border:1px solid rgba(169,207,134,.4);background:rgba(10,20,10,.5);color:var(--acc);font:inherit;font-size:13px;display:none;pointer-events:auto}
+#crouchBtn{top:84px;width:56px;height:56px}#crouchBtn.on{background:rgba(169,207,134,.3)}
+#hideBtn{bottom:110px;width:76px;height:76px;font-size:15px}
+#mpInfo{position:fixed;left:18px;top:14px;font-size:14px;color:var(--dim);text-shadow:0 0 6px #000}
+#floorName{position:fixed;left:0;right:0;top:16%;text-align:center;font-size:clamp(22px,4vw,30px);color:var(--ink);text-shadow:0 0 12px #000;opacity:0;transition:opacity 1.2s;padding:0 16px}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(30,52,24,.55),rgba(2,4,3,.96) 70%);transition:opacity .6s}
+#start.hide{opacity:0;pointer-events:none}
+#card{max-width:520px;text-align:center}
+#card h1{font-size:clamp(40px,9vw,64px);line-height:1.05;margin:0 0 6px;color:var(--acc);font-weight:400;letter-spacing:.02em;text-shadow:0 0 24px rgba(120,180,90,.35);animation:fl 6s infinite}
+@keyframes fl{0%,91%,100%{opacity:1}92%{opacity:.35}93%{opacity:.9}95%{opacity:.2}96%{opacity:1}}
+#card p{margin:0 0 22px;color:var(--dim)}
+#card .note{font-size:14px;margin-top:22px;color:#55614c}
+#go{min-height:48px;padding:10px 34px;font:inherit;font-size:18px;color:#071006;background:var(--acc);border:0;border-radius:2px;cursor:pointer}
+#go:focus-visible,#vr:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#vr{min-height:48px;padding:10px 26px;margin-left:10px;font:inherit;font-size:18px;color:var(--acc);background:transparent;border:1px solid var(--acc);border-radius:2px;cursor:pointer}
+#vr:disabled{opacity:.4;cursor:default}
+#extra{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#extra button{min-height:44px;padding:8px 18px;font:inherit;font-size:15px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid #4d5a44;border-radius:2px;cursor:pointer}
+#extra button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#vrNote{font-size:14px;margin-top:12px;color:#7d8a70;min-height:1.4em}
+#keys{display:grid;grid-template-columns:auto auto;gap:4px 18px;justify-content:center;margin:0 0 26px;font-size:15px;text-align:left}
+#keys span:nth-child(odd){color:var(--acc);text-align:right}
+#loadmsg{margin:.6em 0 0;font-size:.95em;opacity:.8;min-height:1.2em}
+
