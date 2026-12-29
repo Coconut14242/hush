@@ -274,6 +274,12 @@ const zoneAt=(l,x,z)=>{const Z=LV[l]&&LV[l].zones;if(!Z)return null;for(const q 
 const CAVEF={};
 const ceilAt=(l,px,pz)=>{if(CAVEF[l])return CAVEF[l].ceil(px,pz);const q=zoneAt(l,Math.floor(px/S),Math.floor(pz/S));return q?q.h:CEIL(l)};let curMap=0,myVote=-1,myHat=0,myFace=0,myBody=0,myArm=0;
 try{const c=(localStorage.getItem('hush-cos')||'0,0,0,0').split(',');myHat=c[0]|0;myFace=c[1]|0;myBody=c[2]|0;myArm=c[3]|0}catch(e){}
+// the creator: a secret code typed into the room-code box at the terminal unlocks creator cosmetics on that device.
+// Only a scrambled form of the code is kept here (and in the browser), so it can't be read out of the game's files.
+const crCyrb=(s,seed)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(h2>>>0).toString(36)+(h1>>>0).toString(36)};
+const crHash=s=>{let h=String(s).toUpperCase().replace(/\s+/g,'');for(let k=0;k<3000;k++)h=crCyrb('hush|'+h,k);return h},CREATOR_H='4omx6515lxfak';
+let myCreator=false,myGold=false,myPoop=false;try{myCreator=localStorage.getItem('hush-creator')===CREATOR_H;myGold=myCreator&&localStorage.getItem('hush-gold')==='1';myPoop=myCreator&&localStorage.getItem('hush-poop')==='1'}catch(e){}
 const at=(l,x,z)=>(l<0||l>=NL||z<0||z>=rows||x<0||x>=cols)?'#':(LV[l].map[z][x]||'#');
 const isWall=(l,x,z)=>at(l,x,z)==='#';
 const walk=(l,x,z)=>{const c=at(l,x,z);return c!=='#'&&c!=='^'};
@@ -1121,7 +1127,7 @@ function decal(l,x,z,dx,dz,lines,sign,r){
 }
 (async()=>{
   try{await Promise.race([Promise.all([document.fonts.load('54px "Rock Salt"'),document.fonts.load('46px "Special Elite"')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
-  const r=rng(77);termLabels();termDraw();for(const P of MP.players.values()){P.ape.key='';setApeLook(P.ape,P.color,P.name)}
+  const r=rng(77);termLabels();termDraw();for(const P of MP.players.values()){P.ape.key='';setApeLook(P.ape,P.color,P.name,P.cr,P.gold)}
   [[1,26,2,0,-1,['STAIRS DOWN','B1  MORGUE']],[1,1,17,0,1,['STAIRS UP','2F  RESEARCH']],[0,23,2,0,-1,['UP TO','WARD 9']],[2,4,17,0,-1,['DOWN TO','WARD 9']],
    [0,2,11,0,-1,['BOILER ROOM','NO ENTRY']],[0,17,7,0,1,['MORGUE','COLD STORAGE']],[2,17,10,0,-1,['EXPERIMENT 9','AUTHORISED ONLY']],[2,2,10,0,-1,['SUBJECT','HOLDING']],[2,19,1,0,-1,['THEATRE 2','']],[3,22,9,0,-1,['STAIRS UP','']],[3,13,9,0,-1,['NURSE','']],[3,5,9,0,-1,['CAFETERIA','']],[3,3,1,0,-1,['ROOM 101','']],[3,9,1,0,-1,['ROOM 102','']],[3,16,1,0,-1,['ROOM 103','']],[3,24,1,0,-1,['ROOM 104','']],[3,21,9,0,-1,['OFFICE','']],[4,14,1,0,-1,['SCIENCE LAB','GOGGLES ON']],[4,5,1,0,-1,['LIBRARY','QUIET PLEASE']],[4,22,1,0,-1,['ROOM 201','']],[4,4,10,0,-1,['ROOM 202','']],[4,13,10,0,-1,['ROOM 203','']],[4,22,10,0,-1,['STAIRS DOWN','']],[5,1,1,0,-1,['PUMP STATION 3','']],[5,14,1,0,-1,['OVERFLOW','KEEP CLEAR']],
    [LOBBY_L,9,5,-1,0,['VOTE FOR A MAP','AT THE TERMINAL']],[LOBBY_L,18,3,0,-1,['WARDROBE','TOUCH ONE TO WEAR IT']]]
@@ -1519,10 +1525,22 @@ addNeck(A,[0,.26,.0],[0,-.03,.0],.12,.11,furSk);A.td=.47;
   A.arms={right:buildArm(A,1),left:buildArm(A,-1)};
   setApeLook(A,ci,'');A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});return A;
 }
-function setApeLook(A,ci,name){
-  const ch=colHex(ci);A.fur.color.setHex(ch);A.furSk.color.setHex(ch);if(A.furX)for(const m of A.furX)m.color.setHex(ch);const key=ci+'|'+name;if(!A.tag||key===A.key)return;A.key=key;
-  const g=A.tagC.getContext('2d');g.clearRect(0,0,256,64);g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,10,240,44);g.fillStyle=hex6(colHex(ci));g.fillRect(8,10,12,44);
-  g.font='30px "Special Elite", monospace';g.fillStyle='#e8eadf';g.textAlign='center';g.fillText(name,136,42,216);A.tag.material.map.needsUpdate=true;
+// cr = the creator (gold CREATOR nametag), gold = the creator's golden metal fur
+function setApeLook(A,ci,name,cr,gold){
+  const ms=[A.fur,A.furSk,...(A.furX||[])];
+  for(const m of ms){if(!m||!m.color)continue;const g2=!!gold;if(m.userData.r0===undefined){m.userData.r0=m.roughness;m.userData.map0=m.map;m.userData.bump0=m.bumpMap||null;m.userData.nor0=m.normalMap||null}
+    if(g2)m.color.setRGB(1,.74,.3);else m.color.setHex(colHex(ci));
+    // 24 karat: polished solid metal, no fur strands at all
+    if(m.userData.gold!==g2){m.userData.gold=g2;m.metalness=g2?1:0;m.roughness=g2?.14:m.userData.r0;m.map=g2?null:m.userData.map0;m.bumpMap=g2?null:m.userData.bump0;m.normalMap=g2?null:m.userData.nor0;
+      m.envMap=g2?COSENV:null;m.envMapIntensity=g2?1.7:1;m.needsUpdate=true}}
+  const key=ci+'|'+name+'|'+(cr?1:0)+(gold?1:0);if(!A.tag||key===A.key)return;A.key=key;
+  const g=A.tagC.getContext('2d');g.clearRect(0,0,256,64);
+  if(cr){g.fillStyle='rgba(24,14,0,.78)';g.fillRect(6,4,244,56);g.strokeStyle='#f2c44a';g.lineWidth=3;g.strokeRect(7.5,5.5,241,53);
+    g.font='bold 14px "Courier New", monospace';g.fillStyle='#ffd86a';g.textAlign='center';g.fillText('\u2605 CREATOR \u2605',128,21);
+    g.font='26px "Special Elite", monospace';g.fillStyle='#fff1c4';g.fillText(name,128,49,224)}
+  else{g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,10,240,44);g.fillStyle=hex6(colHex(ci));g.fillRect(8,10,12,44);
+    g.font='30px "Special Elite", monospace';g.fillStyle='#e8eadf';g.textAlign='center';g.fillText(name,136,42,216)}
+  A.tag.material.map.needsUpdate=true;
 }
 function orient(mesh,a,b){dT.subVectors(b,a);const len=dT.length()||1e-3;mesh.position.copy(a);mesh.quaternion.setFromUnitVectors(UPV,dT.divideScalar(len));mesh.scale.set(1,len,1)}
 function ik(S,W,a,b,pole,E){dT.subVectors(W,S);let d=dT.length()||1e-3;dT.divideScalar(d);d=Math.min(Math.max(d,Math.abs(a-b)+.01),a+b-.001);
@@ -1846,10 +1864,69 @@ const ARMSC=[['NONE',null],
    const gg=new THREE.LatheGeometry(lp,40);gg.scale(rx,1,rz);const gl=_M(gg,CM.vinylR,g);gl.position.set(cx,0,cz);
    const th=_M(new THREE.SphereGeometry(1,24,16),CM.vinylR,g);th.scale.set(rx*.42,len*.32,rz*.42);th.position.set(cx-rx*.25,len*.38,cz+rz*.82);
    _M(wristShell(-.085,0,.014,{ny:4,bulge:u=>.012*Math.sin(u*Math.PI)}),CM.vinylW,g);for(let i=0;i<5;i++)box(.004,.004,.045,CM.vinylW,COSFIT.wrist(0,-.07+i*.014)+.018,-.07+i*.014,0,g)}]];
+// ---- creator-only cosmetics (shown on the creator's stands, worn by whoever unlocked them)
+const PHY=o=>new THREE.MeshPhysicalMaterial(o);
+CM.gold24=PHY({metalness:1,roughness:.1,envMap:COSENV,envMapIntensity:1.8,clearcoat:.7,clearcoatRoughness:.04});CM.gold24.color.setRGB(1,.74,.3);
+CM.goldSat=PHY({metalness:1,roughness:.32,envMap:COSENV,envMapIntensity:1.4});CM.goldSat.color.setRGB(.92,.64,.24);
+CM.crGem=PHY({color:0xfff6d0,emissive:0xffb020,emissiveIntensity:.9,roughness:0,metalness:.1,clearcoat:1,envMap:COSENV,envMapIntensity:2,flatShading:true});
+CM.ruby=PHY({color:0xd0102a,emissive:0x3a0008,roughness:0,metalness:.15,clearcoat:1,clearcoatRoughness:0,envMap:COSENV,envMapIntensity:2.4,flatShading:true});
+CM.sapph=PHY({color:0x1a40d8,emissive:0x040a30,roughness:0,metalness:.15,clearcoat:1,clearcoatRoughness:0,envMap:COSENV,envMapIntensity:2.4,flatShading:true});
+CM.emer=PHY({color:0x10a050,emissive:0x02200c,roughness:0,metalness:.15,clearcoat:1,clearcoatRoughness:0,envMap:COSENV,envMapIntensity:2.4,flatShading:true});
+CM.pearl=PHY({color:0xf6f0e6,roughness:.18,metalness:0,clearcoat:1,clearcoatRoughness:.08,envMap:COSENV,envMapIntensity:1.1});
+// velvet: deep colour with a soft sheen at grazing angles; the cape carries a woven gold pattern
+const velvetT=(base,pat)=>{const[c,g]=mk(512,512),r=rng(pat?91:93);g.fillStyle=base;g.fillRect(0,0,512,512);
+  for(let i=0;i<9000;i++){const v=r();g.fillStyle=v<.5?'rgba(0,0,0,'+(.05+r()*.08)+')':'rgba(255,255,255,'+(.02+r()*.04)+')';g.fillRect(r()*512,r()*512,1+r()*2,1+r()*2)}
+  if(pat){g.strokeStyle='rgba(232,176,64,.9)';g.fillStyle='rgba(232,176,64,.9)';g.lineWidth=2;
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){const cx=64+x*128+(y%2)*64,cy=64+y*128;g.beginPath();for(let k=0;k<10;k++){const a=k/10*6.283-1.571,rr=k%2?7:17;g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath();g.fill();
+      g.beginPath();g.arc(cx,cy,28,0,6.283);g.stroke();for(let k=0;k<4;k++){const a=k*1.571+.785;g.beginPath();g.arc(cx+Math.cos(a)*40,cy+Math.sin(a)*40,3,0,6.283);g.fill()}}}
+  const t=tex(c,1,1);return t};
+const erm=(()=>{const[c,g]=mk(256,256),r=rng(57);g.fillStyle='#f4f1ea';g.fillRect(0,0,256,256);for(let i=0;i<3000;i++){g.strokeStyle='rgba(200,194,184,'+(.2+r()*.3)+')';g.lineWidth=1;const x=r()*256,y=r()*256;g.beginPath();g.moveTo(x,y);g.lineTo(x+(r()-.5)*3,y+4+r()*6);g.stroke()}
+  for(let y=0;y<4;y++)for(let x=0;x<4;x++){const cx=32+x*64+(y%2)*32+(r()-.5)*8,cy=32+y*64+(r()-.5)*8;g.fillStyle='#0c0a08';g.beginPath();g.ellipse(cx,cy,4,9,0,0,6.283);g.fill();g.beginPath();g.moveTo(cx-6,cy+6);g.lineTo(cx,cy+15);g.lineTo(cx+6,cy+6);g.fill()}return tex(c,2,1)})();
+CM.crVel=PHY({map:velvetT('#7a1020'),roughness:.9,sheen:new THREE.Color(.9,.3,.35)});CM.crVel.color.setRGB(.26,.03,.05);
+CM.crCape=PHY({map:velvetT('#3a0e5a',true),roughness:.85,side:THREE.DoubleSide,sheen:new THREE.Color(.55,.3,.85)});CM.crCape.color.setRGB(.2,.08,.3);
+CM.ermine=new THREE.MeshStandardMaterial({map:erm,roughness:.95});
+HATS.push(['CREATOR CROWN',g=>{const y0=HT()-.085,hb=.066,G1=CM.gold24,G2=CM.goldSat;
+  // the band: polished gold, a satin centre strip, pearls along the bottom edge
+  _M(shellGeo(HF,y0,y0+hb,.011,{ny:4}),G1,g);_M(shellGeo(HF,y0+hb*.3,y0+hb*.7,.0135,{ny:2}),G2,g);
+  for(const y of[y0+.004,y0+hb-.004])_M(tubeG(ringPts(HF,y,.014,64),.004,true,128),G1,g);
+  for(let i=0;i<30;i++){const pr=_M(new THREE.SphereGeometry(.0058,12,10),CM.pearl,g);pr.position.copy(fitP(HF,i/30*6.283,y0-.002,.016))}
+  const GEMS=[CM.ruby,CM.sapph,CM.emer,CM.sapph],cut=new THREE.IcosahedronGeometry(.017,0),cutS=new THREE.OctahedronGeometry(.011,0);
+  // eight points: four tall crosses-and-orbs between four fleur points, a cut gem set into the band under each
+  for(let i=0;i<8;i++){const a=i/8*6.283,tall=i%2===0,pp=fitP(HF,a,y0+hb,.012),h=tall?.085:.06;
+    const sp=new THREE.LatheGeometry([0,.4,.75,1].map((u,j)=>new THREE.Vector2([.017,.012,.007,.001][j],u*h)),6);const k=_M(sp,G1,g);k.position.copy(pp).add(new THREE.Vector3(0,-.004,0));k.rotation.y=a;
+    if(tall){const pe=_M(new THREE.SphereGeometry(.009,14,10),CM.pearl,g);pe.position.copy(pp).add(new THREE.Vector3(0,h+.004,0))}
+    else for(const sd of[-1,1]){const lf=_M(new THREE.SphereGeometry(.012,12,8),G1,g);lf.scale.set(.6,1.2,.45);lf.position.copy(pp).add(new THREE.Vector3(Math.cos(a)*sd*.014,h*.55,-Math.sin(a)*sd*.014));lf.rotation.z=sd*.6}
+    const gm=_M(i%2?cutS:cut,i%2?CM.crGem:GEMS[(i/2)|0],g);gm.position.copy(fitP(HF,a,y0+hb*.5,.024));gm.lookAt(gm.position.clone().add(gm.position.clone().sub(new THREE.Vector3(0,gm.position.y,HF.zc))));gm.scale.set(1,1.15,.55)}
+  // four arches meeting over a red velvet cap, an orb and a cross on top
+  let rx=0,rz=0;for(let i=0;i<24;i++){const pp=fitP(HF,i/24*6.283,y0+hb,0);rx=Math.max(rx,Math.abs(pp.x));rz=Math.max(rz,Math.abs(pp.z-HF.zc))}
+  const cap=_M(new THREE.SphereGeometry(1,32,16,0,6.283,0,Math.PI/2),CM.crVel,g);cap.scale.set(rx*.97,.1,rz*.97);cap.position.set(0,y0+hb-.014,HF.zc);
+  const top=new THREE.Vector3(0,y0+hb+.1,HF.zc);
+  for(let i=0;i<4;i++){const a=i/4*6.283+.39,b=fitP(HF,a,y0+hb,.012),pts=[];for(let k=0;k<=16;k++){const u=k/16,e=Math.sin(u*Math.PI/2);pts.push(new THREE.Vector3(b.x*(1-u)+top.x*u,b.y+(top.y-b.y)*Math.sin(u*Math.PI/2)**.6+.02*Math.sin(u*Math.PI),(b.z-HF.zc)*(1-u)*(1-e*.15)+HF.zc))}
+    _M(tubeG(pts,.0045,false,40),G1,g);for(let k=3;k<16;k+=3){const pe=_M(new THREE.SphereGeometry(.0042,10,8),CM.pearl,g);pe.position.copy(pts[k]).add(new THREE.Vector3(0,.004,0))}}
+  const orb=_M(new THREE.SphereGeometry(.019,24,16),G1,g);orb.position.copy(top).add(new THREE.Vector3(0,.016,0));
+  {const rp=[];for(let k=0;k<32;k++){const a=k/32*6.283;rp.push(new THREE.Vector3(Math.sin(a)*.0195,0,Math.cos(a)*.0195).add(orb.position))}_M(tubeG(rp,.0025,true,48),G2,g)}
+  box(.0075,.036,.0075,G1,0,orb.position.y+.035,HF.zc,g);box(.025,.0075,.0075,G1,0,orb.position.y+.041,HF.zc,g);
+  const fg=_M(new THREE.OctahedronGeometry(.022,0),CM.ruby,g);fg.position.copy(fitP(HF,0,y0+hb*.5,.03));fg.scale.set(1,1.35,.55)},'creator']);
+BODIES.push(['CREATOR CAPE',g=>{const yt=BT()-.04,NX=20,NY=22,P=[],I=[],UV=[];for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const u=i/NX,v=j/NY,a=Math.PI+(u-.5)*2.4*(1-.1*v),y=yt-v*.7,r=BF(a,Math.max(COSFIT.bodyBot+.02,Math.min(yt,y)))+.016+v*.07+.016*Math.sin(u*Math.PI*8)*v**1.2;
+     P.push(Math.sin(a)*r*(1+v*.3),y-yt,BF.zc-Math.cos(a)*r);UV.push(u*1.6,v*1.8)}for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;I.push(a,c,b,b,c,d)}
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));geo.setIndex(I);geo.computeVertexNormals();
+   const p=new THREE.Group();p.position.y=yt;p.userData.cape=1;g.add(p);_M(geo,CM.crCape,p);
+   const at=(i,j)=>{const k=(j*(NX+1)+i)*3;return new THREE.Vector3(P[k],P[k+1],P[k+2])},edge=[];
+   for(let j=0;j<=NY;j++)edge.push(at(0,j));for(let i=1;i<=NX;i++)edge.push(at(i,NY));for(let j=NY-1;j>=0;j--)edge.push(at(NX,j));
+   _M(tubeG(edge,.0075,false,220),CM.gold24,p);
+   // ermine fur: a thick white collar with black tails, and a strip down each front edge
+   _M(shellGeo(BF,yt-.045,yt+.03,.04,{ny:4}),CM.ermine,g);
+   for(const i of[0,NX]){const pts=[];for(let j=0;j<=NY;j++)pts.push(at(i,j));const st=_M(tubeG(pts,.022,false,60),CM.ermine,p);st.scale.set(1,1,1)}
+   // a gold chain across the chest between two jewelled clasps
+   const cl=[];for(const sd of[-1,1]){const pp=fitP(BF,sd*.85,yt-.01,.04),c0=_M(new THREE.CylinderGeometry(.032,.032,.012,24),CM.gold24,g);c0.position.copy(pp);c0.lookAt(pp.clone().add(pp.clone().sub(new THREE.Vector3(0,pp.y,BF.zc))));c0.rotateX(Math.PI/2);
+     const gm=_M(new THREE.IcosahedronGeometry(.016,0),CM.ruby,g);gm.position.copy(fitP(BF,sd*.85,yt-.01,.05));cl.push(pp)}
+   const ch=[];for(let k=0;k<=14;k++){const u=k/14,q=cl[0].clone().lerp(cl[1],u);q.y-=.05*Math.sin(u*Math.PI);q.z-=.012*Math.sin(u*Math.PI);ch.push(q)}
+   for(let k=0;k<ch.length;k++){const lk=_M(new THREE.TorusGeometry(.007,.0022,6,10),CM.gold24,g);lk.position.copy(ch[k]);lk.rotation.y=k%2?Math.PI/2:0}},'creator']);
 const COSL={hat:HATS,face:FACES,body:BODIES,arm:ARMSC};
+const isCrCos=(L,i)=>!!(L[i]&&L[i][2]==='creator');
 
 const cosOf=(v,L)=>{v=Math.floor(+v);return v>=0&&v<L.length?v:0};
-myHat=cosOf(myHat,HATS);myFace=cosOf(myFace,FACES);myBody=cosOf(myBody,BODIES);myArm=cosOf(myArm,ARMSC);
+myHat=cosOf(myHat,HATS);myFace=cosOf(myFace,FACES);myBody=cosOf(myBody,BODIES);myArm=cosOf(myArm,ARMSC);if(!myCreator){if(isCrCos(HATS,myHat))myHat=0;if(isCrCos(BODIES,myBody))myBody=0}
 function wearCos(A,h,f,b=0,ar=0){const key=h+'|'+f+'|'+b+'|'+ar;if(A.cosKey===key)return;A.cosKey=key;A.spin=[];
   for(const o of A.cosAll||[])o.parent&&o.parent.remove(o);A.cosAll=[];
   const add=(host,it,arg,dy)=>{if(!host||!it||!it[1])return;const sub=new THREE.Group();sub.position.y=dy||0;it[1](sub,arg);host.add(sub);A.cosAll.push(sub);
@@ -1863,7 +1940,7 @@ const COS={list:[],aim:null,cd:0};
 {const l=LOBBY_L,y0=LY[l];
  const lab=txt=>{const[c,g]=mk(256,64);g.fillStyle='rgba(20,14,10,.78)';g.fillRect(0,8,256,48);g.fillStyle='#f2e2c0';g.font='26px "Courier New", monospace';g.textAlign='center';g.fillText(txt,128,42,240);
    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(c),transparent:true,depthWrite:false}));sp.scale.set(.7,.175,1);return sp};
- const row=(L,type,z,face)=>{const n=L.length,x0=65.8,x1=86.2;L.forEach((it,i)=>{const x=x0+(x1-x0)*i/(n-1),g=new THREE.Group();g.position.set(x,y0,z);G[l].add(g);
+ const row=(L,type,z,face)=>{const pub=L.map((it,i)=>[it,i]).filter(([it])=>!it[2]),n=pub.length,x0=65.8,x1=86.2;pub.forEach(([it,i],j)=>{const x=x0+(x1-x0)*j/(n-1),g=new THREE.Group();g.position.set(x,y0,z);G[l].add(g);
    const top=type==='body'?.62:type==='arm'?.74:1;cyl(.2,.24,top,mWoodD,0,top/2,0,g,16);cyl(.25,.25,.04,mBrass,0,top+.02,0,g,16);const d=new THREE.Group();d.rotation.y=face;g.add(d);
    const sb=new THREE.Group();
    if(type==='hat'||type==='face'){d.position.y=1.2;const hm=new THREE.Mesh(modelGeo('sHead'),mManq);hm.scale.setScalar(.78);d.add(hm);cyl(.05,.07,.12,mManq,0,-.11,0,d,12);sb.scale.setScalar(.78)}
@@ -1877,14 +1954,128 @@ const COS={list:[],aim:null,cd:0};
  for(const[txt,z,ry]of[['HATS',13.15,0],['BODY',16.55,Math.PI],['FACES',34.85,Math.PI],['ARMS',31.45,0]]){const[c,g2]=mk(256,64);g2.fillStyle='#2a1a10';g2.fillRect(0,0,256,64);g2.strokeStyle='#d8a83a';g2.lineWidth=4;g2.strokeRect(4,4,248,56);
    g2.fillStyle='#f2d890';g2.font='bold 38px "Courier New", monospace';g2.textAlign='center';g2.fillText(txt,128,46);const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.35),new THREE.MeshBasicMaterial({map:tex(c)}));
    sg.position.set(63.9,y0+2.3,z+(ry?-.01:.01));sg.rotation.y=ry;G[l].add(sg)}}
-function equipCos(e){if(e.type==='hat')myHat=e.i;else if(e.type==='face')myFace=e.i;else if(e.type==='body')myBody=e.i;else myArm=e.i;try{localStorage.setItem('hush-cos',[myHat,myFace,myBody,myArm].join(','))}catch(x){}
+/* ---------- the golden poop (creator joke item) ----------
+   VR: reach behind you to your rear, squeeze the trigger and a 24 karat golden poop appears in that hand; swing and let go to throw.
+   Flat screen: G throws one. Whoever it hits (another player, the creature, a dummy or the solo creature) blows apart with a boom.
+   It's only for fun: nobody is killed, the pieces pull back together after a few seconds. */
+function poopMesh(){const g=new THREE.Group(),m=CM.gold24;
+  [[.038,.02,0],[.029,.017,.026],[.02,.014,.048],[.012,.01,.066]].forEach(([R,r,y],i)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(R,r,14,28),m);t.rotation.x=Math.PI/2;t.position.y=y+.02;t.rotation.z=i*.7;g.add(t)});
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.012,.03,14),m);tip.position.y=.1;tip.rotation.z=.35;g.add(tip);
+  const base=new THREE.Mesh(new THREE.SphereGeometry(.044,20,12),m);base.scale.y=.45;base.position.y=.012;g.add(base);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+const POOP={held:{left:null,right:null},hist:{left:[],right:[]},prevT:{left:0,right:0},list:[],booms:[],gibs:[],light:null,cd:0},MBOOM={t:0};
+{const L=new THREE.PointLight(0xffc860,0,9,2);scene.add(L);POOP.light=L}
+const _pp1=new THREE.Vector3(),_pp2=new THREE.Vector3(),_pp3=new THREE.Vector3();
+function segDist(p,a,b){_pp1.subVectors(b,a);const l2=_pp1.lengthSq()||1e-6;const u=Math.max(0,Math.min(1,_pp2.subVectors(p,a).dot(_pp1)/l2));return _pp3.copy(a).addScaledVector(_pp1,u).distanceTo(p)}
+function poopThrow(p,v,own){const o=poopMesh();o.scale.setScalar(1.15);o.position.copy(p);scene.add(o);POOP.list.push({o,v:v.clone(),t:0,own,landed:-1,spin:new THREE.Vector3((Math.random()-.5)*12,(Math.random()-.5)*12,(Math.random()-.5)*12)});
+  if(own&&mpOn())mpSend({t:'poop',p:[+p.x.toFixed(3),+p.y.toFixed(3),+p.z.toFixed(3)],v:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]});
+  if(ac){const t0=ac.currentTime,o2=ac.createOscillator();o2.type='triangle';o2.frequency.setValueAtTime(900,t0);o2.frequency.exponentialRampToValueAtTime(300,t0+.25);env(o2,.12,.01,.25,t0).connect(out(.3));o2.start(t0);o2.stop(t0+.3)}}
+function boomSound(p){if(!ac)return;const t0=ac.currentTime,n=ac.sampleRate*1.6|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++){const k=i/n;d[i]=(Math.random()*2-1)*Math.pow(1-k,2.2)}
+  const src=ac.createBufferSource();src.buffer=b;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(2400,t0);lp.frequency.exponentialRampToValueAtTime(180,t0+1.4);
+  const g=ac.createGain();g.gain.setValueAtTime(1.6,t0);g.gain.exponentialRampToValueAtTime(.001,t0+1.6);src.connect(lp);lp.connect(g);g.connect(out(.7));src.start(t0);
+  const th=ac.createOscillator();th.type='sine';th.frequency.setValueAtTime(110,t0);th.frequency.exponentialRampToValueAtTime(28,t0+.7);env(th,1.4,.005,1.1,t0).connect(out(.4));th.start(t0);th.stop(t0+1.3);
+  try{sfx('splat',1,0,null,.7)}catch(e){}}
+// the blast itself: light, sound, blood and meat everywhere
+function poopFx(p){boomSound(p);POOP.light.position.copy(p);POOP.light.intensity=14;rumble(.8,.8,350);
+  const n0=PIECES.length;gibs(null,p.x,p.y,p.z,30,8);for(let i=n0;i<PIECES.length;i++)POOP.gibs.push({pc:PIECES[i],t:14});
+  bleed(p.x,p.y,p.z,320,6.5);wallSplatAround(p);const fl=groundAt(levelOf(p.y),p.x,p.z);for(let i=0;i<14;i++)splat(p.x+(Math.random()-.5)*3.2,fl,p.z+(Math.random()-.5)*3.2,.25+Math.random()*.55);bloodPool(p.x,fl,p.z,2.4);
+  const me=camera.getWorldPosition(_pp1);if(me.distanceTo(p)<2.2){screenSplat();splatT=2.5}}
+// an ape (another player or a dummy) bursts: every piece flies out from the blast and pulls back together after 5 seconds
+function poopBlowApe(A,p,reform=true){if(!A||A.tear)return;const fix=p.clone();tearApart(A,()=>fix);const T=A.tear;if(!T)return;T.gi=-1;
+  for(const q of T.P){q.v.subVectors(q.o.position,fix);q.v.y=Math.max(.2,q.v.y);q.v.normalize().multiplyScalar(5+Math.random()*4);q.v.y+=2.5+Math.random()*2.5;q.spin.multiplyScalar(2.5)}
+  if(reform)POOP.booms.push({A,t:5})}
+function poopBoom(id,p){poopFx(p);
+  if(id==='mon'){MBOOM.t=6;M.state='wander';M.target=null;M.heard=99;showFloor('You blew the creature to pieces! It pulls itself back together...');return}
+  if(id&&id.startsWith('npc')){const N=NPCS.get(id);if(N){poopBlowApe(N.ape,p,false);N.ape.corpse=true}return}
+  if(id===MP.id){showFloor('BOOM! You got hit by the golden poop.');screenSplat();splatT=3;rumble(1,1,500);return}
+  if(game==='play'&&!soloAI&&id===monsterId){MBOOM.t=4.5;return}
+  const P=MP.players.get(id);if(P)poopBlowApe(P.ape,p)}
+// in a multiplayer round the golden poop kills: a survivor it hits is out (in pieces, watching as a ghost);
+// the creature it hits is blown apart, out of action for 6 seconds, and pulls itself together somewhere else
+function poopKill(v,p){poopFx(p);
+  if(v===monsterId){MBOOM.t=6;if(v===MP.id){showFloor('BOOM! The golden poop blew you to pieces. Re-forming...');screenSplat();splatT=3;rumble(1,1,700);grabCD=Math.max(grabCD,6);
+      setTimeout(()=>{if(game==='play'&&myRole==='monster'){const sp=randomSpawn();teleport(sp,sp.yaw)}},6000)}return}
+  if(game!=='play'||deadSet.has(v))return;deadSet.add(v);
+  if(v===MP.id){hidden=null;myRole='ghost';eliminatedT=2.8;scream();rumble(1,1,900);screenSplat();splatT=3;if(inVR)poopBlowApe(LA,p,false);showFloor('BOOM! You got blown up by the golden poop.')}
+  else{const P=MP.players.get(v);if(P&&P.init)poopBlowApe(P.ape,p,false)}
+  if(MP.host)hostCheck()}
+// what a flying poop can hit: [id, a, b, radius] as a capsule from a to b
+function poopTargets(){const T=[];
+  for(const P of MP.players.values()){if(!P.init)continue;const isMon=game==='play'&&!soloAI&&P.id===monsterId;
+    if(isMon){if(MBOOM.t<=0)T.push([P.id,new THREE.Vector3(P.hp.x,P.hp.y-1.05,P.hp.z),new THREE.Vector3(P.hp.x,P.hp.y+.3,P.hp.z),.6]);continue}
+    const A=P.ape;if(!A.g.visible||A.tear||A.corpse)continue;T.push([P.id,new THREE.Vector3(P.hp.x,P.hp.y+.12,P.hp.z),new THREE.Vector3(P.hp.x,P.hp.y-.72,P.hp.z),.32])}
+  for(const[id,N]of NPCS){const A=N.ape;if(!A.g.visible||A.tear||A.corpse)continue;const tp=A.torso.getWorldPosition(new THREE.Vector3()),hp=A.head?A.head.getWorldPosition(new THREE.Vector3()):tp.clone().add(new THREE.Vector3(0,.5,0));T.push([id,tp.add(new THREE.Vector3(0,-.25,0)),hp.add(new THREE.Vector3(0,.12,0)),.32])}
+  if(game==='play'&&soloAI&&M.g.visible&&MBOOM.t<=0)T.push(['mon',new THREE.Vector3(M.x,M.y+.2,M.z),new THREE.Vector3(M.x,M.y+2.5,M.z),.6]);
+  return T}
+function poopKey(){if(!myCreator||!myPoop||isMonLocal()||myRole==='ghost'||POOP.cd>0)return;POOP.cd=.35;camera.getWorldPosition(_pp1);camera.getWorldDirection(_pp2);
+  poopThrow(_pp1.clone().addScaledVector(_pp2,.45).add(new THREE.Vector3(0,-.12,0)),_pp2.clone().multiplyScalar(11).add(new THREE.Vector3(0,2.2,0)),true)}
+function poopFrame(dt){POOP.cd-=dt;
+  // VR: grab one from behind, hold it, throw it
+  const can=myCreator&&myPoop&&inVR&&!isMonLocal()&&myRole!=='ghost';
+  for(const k of['left','right']){const h=hands[k],held=POOP.held[k];
+    if(!h||!h.grip){if(held){scene.remove(held);POOP.held[k]=null}continue}
+    const H=POOP.hist[k];H.push({p:h.last.clone(),dt});if(H.length>6)H.shift();
+    const tr=h.trigIn||0,was=POOP.prevT[k];POOP.prevT[k]=tr;
+    if(!held&&can&&tr>.6&&was<=.6){LA.torso.getWorldPosition(_pp1);const by=LA.bodyYaw||yaw;_pp1.x+=Math.sin(by)*.2;_pp1.z+=Math.cos(by)*.2;_pp1.y-=.18;
+      if(h.last.distanceTo(_pp1)<.3){const o=poopMesh();o.scale.setScalar(1.15);scene.add(o);POOP.held[k]=o;hapt(k,.8,80);
+        if(ac){const t0=ac.currentTime,o2=ac.createOscillator();o2.frequency.setValueAtTime(420,t0);o2.frequency.exponentialRampToValueAtTime(1400,t0+.18);env(o2,.18,.005,.2,t0).connect(out(.3));o2.start(t0);o2.stop(t0+.25)}}}
+    if(held){held.position.copy(h.last);if(h.grip)h.grip.getWorldQuaternion(held.quaternion);
+      if(tr<.3||!can){scene.remove(held);POOP.held[k]=null;let tt=0;const v=new THREE.Vector3();if(H.length>2){for(let i=1;i<H.length;i++)tt+=H[i].dt;v.subVectors(H[H.length-1].p,H[0].p).divideScalar(Math.max(tt,1e-3))}
+        if(can)poopThrow(h.last.clone(),v.multiplyScalar(1.35),true)}}}
+  // flying poops
+  const tg=POOP.list.length?poopTargets():[];
+  for(let i=POOP.list.length-1;i>=0;i--){const q=POOP.list[i],o=q.o;q.t+=dt;
+    if(q.landed<0){q.v.y-=9.8*dt;o.position.addScaledVector(q.v,dt);o.rotation.x+=q.spin.x*dt;o.rotation.z+=q.spin.z*dt;
+      const lv=levelOf(o.position.y+.3),fl=groundAt(lv,o.position.x,o.position.z)+.02;
+      if(isWall(lv,Math.floor(o.position.x/S),Math.floor(o.position.z/S))){o.position.addScaledVector(q.v,-dt*1.5);q.v.x*=-.4;q.v.z*=-.4}
+      if(o.position.y<fl){o.position.y=fl;if(q.v.y<-2.5){q.v.y*=-.35;q.v.x*=.6;q.v.z*=.6}else{q.landed=0;o.rotation.set(0,o.rotation.y,0)}}
+      if(q.own&&q.t>.06){let hit=null;for(const[id,a,b,r]of tg)if(segDist(o.position,a,b)<r+.06){hit=id;break}
+        if(hit){const p=o.position.clone(),pa=[+p.x.toFixed(3),+p.y.toFixed(3),+p.z.toFixed(3)];scene.remove(o);POOP.list.splice(i,1);
+          const local=hit==='mon'||hit.startsWith('npc');
+          if(!local&&game==='play'&&!soloAI){mpSend({t:'pkill',victim:hit,p:pa});poopKill(hit,p)}
+          else{poopBoom(hit,p);if(mpOn()&&!local)mpSend({t:'pboom',id:hit,p:pa})}continue}}}
+    else{q.landed+=dt;o.rotation.y+=dt*1.5}
+    if(q.t>7||q.landed>3){scene.remove(o);POOP.list.splice(i,1)}}
+  // put blown-up apes back together, clear old meat
+  for(let i=POOP.booms.length-1;i>=0;i--){const b=POOP.booms[i];b.t-=dt;if(b.t<=0){if(b.A.tear)untear(b.A);POOP.booms.splice(i,1)}}
+  for(let i=POOP.gibs.length-1;i>=0;i--){const g=POOP.gibs[i];g.t-=dt;if(g.t<=0){scene.remove(g.pc.o);const j=PIECES.indexOf(g.pc);if(j>=0)PIECES.splice(j,1);POOP.gibs.splice(i,1)}}
+  if(POOP.light.intensity>0)POOP.light.intensity=Math.max(0,POOP.light.intensity-dt*30);
+  // the creature is in pieces for a few seconds
+  if(MBOOM.t>0){MBOOM.t-=dt;M.g.visible=false;RM.g.visible=false;for(const k in RBK)RBK[k].g.visible=false;skinMonster()}}
+// the creator's corner of the wardrobe: three gold stands facing the mirror, only there for the creator
+let crBuilt=false;
+function buildCreatorStands(){if(crBuilt||!myCreator)return;crBuilt=true;const l=LOBBY_L,y0=LY[l];
+  const sign=(txt,w,h,col)=>{const[c,g]=mk(256,64);g.fillStyle='rgba(24,14,0,.85)';g.fillRect(0,4,256,56);g.strokeStyle='#f2c44a';g.lineWidth=3;g.strokeRect(2,6,252,52);
+    g.fillStyle=col||'#ffd86a';g.font='bold 26px "Courier New", monospace';g.textAlign='center';g.fillText(txt,128,42,240);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(c),transparent:true,depthWrite:false}));sp.scale.set(w,h,1);return sp};
+  const top=sign('\u2605 CREATOR \u2605',1.3,.33);top.position.set(87.6,y0+2.72,24);G[l].add(top);
+  const items=[['gold',1,19.3,'GOLDEN FUR'],['hat',HATS.findIndex(it=>it[2]==='creator'),20.8,'CREATOR CROWN'],['body',BODIES.findIndex(it=>it[2]==='creator'),27.2,'CREATOR CAPE'],['poop',1,28.7,'GOLDEN POOP']];
+  for(const[type,i,z,label]of items){const x=86.5,face=Math.PI/2,g=new THREE.Group();g.position.set(x,y0,z);G[l].add(g);
+    const tp=type==='body'?.62:1;cyl(.2,.24,tp,mWoodD,0,tp/2,0,g,16);cyl(.25,.25,.04,mBrass,0,tp+.02,0,g,16);cyl(.255,.255,.012,CM.gold,0,tp*.82,0,g,16);
+    const d=new THREE.Group();d.rotation.y=face;g.add(d);const sb=new THREE.Group();
+    if(type==='hat'){d.position.y=1.2;const hm=new THREE.Mesh(modelGeo('sHead'),mManq);hm.scale.setScalar(.78);d.add(hm);cyl(.05,.07,.12,mManq,0,-.11,0,d,12);sb.scale.setScalar(.78);HATS[i][1](sb,-1);d.add(sb)}
+    else if(type==='body'){d.position.y=.82;const bm=new THREE.Mesh(modelGeo('sBody'),mManq);bm.scale.setScalar(.72);d.add(bm);sb.scale.setScalar(.72);BODIES[i][1](sb,-1);d.add(sb)}
+    else if(type==='poop'){d.position.y=1.12;const pm=poopMesh();pm.scale.setScalar(1.6);d.add(pm)}
+    else{d.position.y=1.2;const hm=new THREE.Mesh(modelGeo('sHead'),CM.gold24);hm.scale.setScalar(.78);d.add(hm);cyl(.05,.07,.12,CM.gold24,0,-.11,0,d,12)}
+    const lb=sign(label,.7,.175,'#fff1c4');lb.position.y=type==='body'?1.45:1.72;g.add(lb);colliders.push({l,h:tp+.05,x0:x-.27,x1:x+.27,z0:z-.27,z1:z+.27});
+    COS.list.push({type,i,g,d,face,p:new THREE.Vector3(x,y0+d.position.y+.02,z)})}}
+function unlockCreator(){myCreator=true;try{localStorage.setItem('hush-creator',CREATOR_H)}catch(e){}buildCreatorStands();
+  if(myRole!=='monster')setApeLook(LA,myColor,'',true,myGold);profileChanged();
+  mpStatus('Creator unlocked on this device. Your creator stands are in the wardrobe, either side of the mirror.');showFloor('Welcome back, creator.')}
+function equipCos(e){if(e.type==='poop'){if(!myCreator)return;myPoop=!myPoop;try{localStorage.setItem('hush-poop',myPoop?'1':'0')}catch(x){}
+    showFloor(myPoop?(inVR?'Golden poop ready: reach behind you and squeeze the trigger, then throw.':'Golden poop ready: press G to throw one.'):'Golden poop put away.');return}
+  if(e.type==='gold'){if(!myCreator)return;myGold=!myGold;try{localStorage.setItem('hush-gold',myGold?'1':'0')}catch(x){}showFloor(myGold?'Your fur turns to gold.':'Your fur goes back to normal.');
+    if(myRole!=='monster')setApeLook(LA,myColor,'',myCreator,myGold);profileChanged();return}
+  if(((e.type==='hat'&&isCrCos(HATS,e.i))||(e.type==='body'&&isCrCos(BODIES,e.i)))&&!myCreator)return;
+  if(e.type==='hat')myHat=e.i;else if(e.type==='face')myFace=e.i;else if(e.type==='body')myBody=e.i;else myArm=e.i;try{localStorage.setItem('hush-cos',[myHat,myFace,myBody,myArm].join(','))}catch(x){}
   const L=COSL[e.type];showFloor(e.i?'You put on the '+L[e.i][0].toLowerCase()+'.':'You took it off.');if(ac){const t0=ac.currentTime,o=ac.createOscillator();o.frequency.setValueAtTime(660,t0);o.frequency.exponentialRampToValueAtTime(990,t0+.08);env(o,.12,.005,.15,t0).connect(out(.3));o.start(t0);o.stop(t0+.2)}profileChanged()}
 function cosFrame(dt){COS.cd-=dt;if(levelOf(pos.y)!==LOBBY_L||pos.x<61){COS.aim=null;return}
-  for(const e of COS.list){e.d.rotation.y=e.face+Math.sin(t*.7+e.i)*.6;const on=({hat:myHat,face:myFace,body:myBody,arm:myArm})[e.type]===e.i;e.g.children[1].material=on?mGold:mBrass}
+  for(const e of COS.list){e.d.rotation.y=e.face+Math.sin(t*.7+e.i)*.6;const on=({hat:myHat,face:myFace,body:myBody,arm:myArm,gold:myGold?1:0,poop:myPoop?1:0})[e.type]===e.i;e.g.children[1].material=on?mGold:mBrass}
   if(inVR){COS.aim=null;for(const k of['left','right']){const h=hands[k];if(!h||!h.grip||COS.cd>0)continue;for(const e of COS.list)if(h.last.distanceTo(e.p)<.22){equipCos(e);COS.cd=1;hapt(k,.6,60);break}}return}
   camera.getWorldPosition(_mv1);camera.getWorldDirection(_mv2);let best=null,bd=.955;
   for(const e of COS.list){_mv3.subVectors(e.p,_mv1);const d=_mv3.length();if(d>3.4)continue;const c=_mv3.dot(_mv2)/d;if(c>bd){bd=c;best=e}}COS.aim=best}
 const _mv1=new THREE.Vector3(),_mv2=new THREE.Vector3(),_mv3=new THREE.Vector3();
+if(myCreator)buildCreatorStands();
 // the mirror: the scene is drawn a second time from a camera reflected through the glass (with the far side clipped away)
 const MIR={x:87.93,z:24,w:3.4,h:2.2,rt:new THREE.WebGLRenderTarget(QUALITY.high?1024:720,QUALITY.high?1024:720,{encoding:THREE.sRGBEncoding}),cam:new THREE.PerspectiveCamera(),tm:new THREE.Matrix4()};
 {const y0=LY[LOBBY_L],mm=new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:MIR.rt.texture},textureMatrix:{value:MIR.tm}},
@@ -1907,7 +2098,7 @@ const _mr={rp:new THREE.Vector3(),cp:new THREE.Vector3(),n:new THREE.Vector3(),v
 function mirrorFrame(dt){
   if(levelOf(pos.y)!==LOBBY_L||pos.x<61||Math.abs(pos.z-MIR.z)>14)return;
   const R=_mr;if(inVR)camera.getWorldPosition(R.hp);else R.hp.set(pos.x,pos.y+restH(),pos.z);
-  MIRA.talkLvl=VC.lvl;setApeLook(MIRA,myColor,'');wearCos(MIRA,myHat,myFace,myBody,myArm);spinCos(MIRA,dt);poseApe(MIRA,R.hp,yaw,dt,inVR?localHand('left'):null,inVR?localHand('right'):null,true);
+  MIRA.talkLvl=VC.lvl;setApeLook(MIRA,myColor,'',myCreator,myGold);wearCos(MIRA,myHat,myFace,myBody,myArm);spinCos(MIRA,dt);poseApe(MIRA,R.hp,yaw,dt,inVR?localHand('left'):null,inVR?localHand('right'):null,true);
   const xc=renderer.xr.isPresenting?renderer.xr.getCamera(camera):null,cam=xc&&xc.cameras&&xc.cameras[0]?xc.cameras[0]:camera;
   MIR.mesh.updateMatrixWorld();R.rp.setFromMatrixPosition(MIR.mesh.matrixWorld);R.cp.setFromMatrixPosition(cam.matrixWorld);R.rot.extractRotation(MIR.mesh.matrixWorld);R.n.set(0,0,1).applyMatrix4(R.rot);
   R.view.subVectors(R.rp,R.cp);if(R.view.dot(R.n)>0)return;R.view.reflect(R.n).negate().add(R.rp);
@@ -2541,7 +2732,7 @@ function animMonster(dt,moving){
 
 /* ---------- the lobby terminal ---------- */
 const TERM={x:48,y:LY[LOBBY_L],z:12.05,keys:[],meshes:[],mode:'code',codeIn:'',aim:null,c:null,tex:null,blink:0};
-let myName='APE'+(100+Math.random()*900|0),myColor=432;try{const c=localStorage.getItem('hush-rgb');if(c!==null)myColor=Math.max(0,Math.min(999,c|0))}catch(e){}
+let myName='APE'+(100+Math.random()*900|0),myColor=432;try{const n=localStorage.getItem('hush-name');if(n&&n.trim())myName=n.slice(0,12)}catch(e){}try{const c=localStorage.getItem('hush-rgb');if(c!==null)myColor=Math.max(0,Math.min(999,c|0))}catch(e){}
 {
   const l=LOBBY_L,{x,y,z}=TERM,g=new THREE.Group();G[l].add(g);
   box(1.6,.32,1.06,mLocker,x,y+.16,z+.53,g);colliders.push({l,h:.32,x0:x-.82,x1:x+.82,z0:z,z1:z+.22},{l,h:.2,x0:x-.82,x1:x+.82,z0:z+.22,z1:z+1.08});
@@ -2616,14 +2807,14 @@ function termPress(K){
   else if(id==='BACKSPACE'){if(M2==='code')TERM.codeIn=TERM.codeIn.slice(0,-1);else if(M2==='name'){myName=myName.slice(0,-1);profileChanged()}}
   else if(id==='SPACE'){if(M2==='name'&&myName.length<12){myName+=' ';profileChanged()}}
   else if(id==='CR'||id==='CG'||id==='CB'){TERM.mode='color';TERM.ch=id==='CR'?0:id==='CG'?1:2}
-  else if(M2==='color'&&/^[0-9]$/.test(id)){const v=cRGB(myColor);v[TERM.ch||0]=+id;myColor=v[0]*100+v[1]*10+v[2];try{localStorage.setItem('hush-rgb',myColor)}catch(e){}colLabels();if(myRole!=='monster')setApeLook(LA,myColor,'');profileChanged()}
-  else if(id==='JOIN'){if(TERM.codeIn.length<3)mpStatus('Room codes need at least 3 letters or numbers.');else mpJoin(TERM.codeIn)}
+  else if(M2==='color'&&/^[0-9]$/.test(id)){const v=cRGB(myColor);v[TERM.ch||0]=+id;myColor=v[0]*100+v[1]*10+v[2];try{localStorage.setItem('hush-rgb',myColor)}catch(e){}colLabels();if(myRole!=='monster')setApeLook(LA,myColor,'',myCreator,myGold);profileChanged()}
+  else if(id==='JOIN'){if(TERM.codeIn.length>=8&&crHash(TERM.codeIn)===CREATOR_H){TERM.codeIn='';unlockCreator();termDraw()}else if(TERM.codeIn.length<3)mpStatus('Room codes need at least 3 letters or numbers.');else if(TERM.codeIn.length>6)mpStatus('Room codes are 3 to 6 letters or numbers.');else mpJoin(TERM.codeIn)}
   else if(id==='LEAVE'){if(MP.peer)mpLeave(false);else mpStatus('You are not in a room.')}
   else if(id==='BEGIN GAME')beginPressed();
   else if(id==='MIC')micToggle();
   else if(id==='SANDBOX')enterSandbox();
   else if(id[0]==='V'&&id.length===2){const v=+id.slice(1);myVote=myVote===v?-1:v;termLabels();profileChanged()}
-  else if(M2==='code'){if(TERM.codeIn.length<6)TERM.codeIn+=id}
+  else if(M2==='code'){if(TERM.codeIn.length<20)TERM.codeIn+=id}
   else if(M2==='name'||M2==='color'){if(M2==='color')TERM.mode='name';if(myName.length<12){myName+=id;profileChanged()}}
   termDraw();
 }
@@ -2680,7 +2871,7 @@ function mpJoin(code,takeover){
       const to=setTimeout(()=>{if(opened||!alive(p))return;try{c.close()}catch(e){}
         if(++tries<4){mpStatus('Still reaching room '+code+' (attempt '+(tries+1)+' of 4)...');connect()}
         else mpStatus('Could not reach the host of room '+code+'. Their network may block direct links. Press JOIN to retry, or try a new code.')},8000);
-      c.on('open',()=>{opened=true;clearTimeout(to);MP.hostSeen=t;mpStatus('Joined room '+code+'.');c.send({t:'hello',name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon})});
+      c.on('open',()=>{opened=true;clearTimeout(to);MP.hostSeen=t;mpStatus('Joined room '+code+'.');c.send({t:'hello',name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon,cr:myCreator?1:0,gf:myCreator&&myGold?1:0})});
       c.on('data',m=>{if(alive(p))mpRecv(m,c)});
       c.on('close',()=>{if(opened&&alive(p))hostLost()});c.on('error',()=>{})};
     p.on('open',id=>{if(!alive(p))return;MP.id=id;MP.host=false;connect()});
@@ -2707,16 +2898,16 @@ function mpLeave(quiet){
 }
 function mpBroadcast(m,except){for(const c of MP.conns.values())if(c.open&&c.peer!==except)try{c.send(m)}catch(e){}}
 function mpSend(m){if(!mpOn())return;m.from=MP.id;if(MP.host)mpBroadcast(m);else try{MP.hostConn.send(m)}catch(e){}}
-function mpRoster(){if(!MP.host)return;vcCallAll();mpBroadcast({t:'roster',next:peekMonster(),list:[{id:MP.id,name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon},...[...MP.players.values()].map(P=>({id:P.id,name:P.name,color:P.color,vote:P.vote,hat:P.hat,face:P.face,body:P.body|0,arm:P.arm|0,mon:P.mon}))]});termDraw()}
+function mpRoster(){if(!MP.host)return;vcCallAll();mpBroadcast({t:'roster',next:peekMonster(),list:[{id:MP.id,name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon,cr:myCreator?1:0,gf:myCreator&&myGold?1:0},...[...MP.players.values()].map(P=>({id:P.id,name:P.name,color:P.color,vote:P.vote,hat:P.hat,face:P.face,body:P.body|0,arm:P.arm|0,mon:P.mon,cr:P.cr?1:0,gf:P.gold?1:0}))]});termDraw()}
 function mpDrop(id){if(!MP.conns.has(id)&&!MP.players.has(id))return;if(HOLD.v===id){HOLD.v=null;HOLD.pull=null}vcHang(id);MP.conns.delete(id);const P=MP.players.get(id);if(P){removeAvatar(P);MP.players.delete(id)}
   mpBroadcast({t:'bye',id});mpRoster();hostCheck()}
-function profileChanged(){if(MP.host)mpRoster();else if(mpOn())mpSend({t:'prof',name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon});termDraw()}
+function profileChanged(){try{if(myName.trim())localStorage.setItem('hush-name',myName)}catch(e){}if(MP.host)mpRoster();else if(mpOn())mpSend({t:'prof',name:myName,color:myColor,vote:myVote,hat:myHat,face:myFace,body:myBody,arm:myArm,mon:myMon,cr:myCreator?1:0,gf:myCreator&&myGold?1:0});termDraw()}
 function mpRecv(m,c){
   if(!m||typeof m!=='object')return;
   if(!MP.host)MP.hostSeen=t;
   if(MP.host){m.from=c.peer;{const Q=MP.players.get(c.peer);if(Q)Q.seen=t}
     if(m.t==='pong'){const Q=MP.players.get(c.peer);if(Q)Q.ping=Math.max(0,Math.round(performance.now()-m.ts));return}
-    if(m.t==='hello'||m.t==='prof'){const P=getPlayer(c.peer);P.seen=t;P.name=cleanName(m.name);P.color=Math.max(0,Math.min(999,m.color|0));P.vote=voteOf(m.vote);P.hat=cosOf(m.hat,HATS);P.face=cosOf(m.face,FACES);P.body=cosOf(m.body,BODIES);P.arm=cosOf(m.arm,ARMSC);P.mon=Math.max(0,Math.min(3,m.mon|0));setApeLook(P.ape,P.color,P.name);mpRoster();return}
+    if(m.t==='hello'||m.t==='prof'){const P=getPlayer(c.peer);P.seen=t;P.name=cleanName(m.name);P.color=Math.max(0,Math.min(999,m.color|0));P.vote=voteOf(m.vote);P.hat=cosOf(m.hat,HATS);P.face=cosOf(m.face,FACES);P.body=cosOf(m.body,BODIES);P.arm=cosOf(m.arm,ARMSC);P.mon=Math.max(0,Math.min(3,m.mon|0));P.cr=!!m.cr;P.gold=!!m.gf;setApeLook(P.ape,P.color,P.name,P.cr,P.gold);mpRoster();return}
     if(m.t==='begin'){if(game==='lobby')hostStart();return}
     mpBroadcast(m,c.peer);
   }
@@ -2724,7 +2915,7 @@ function mpRecv(m,c){
 }
 function handle(m){
   switch(m.t){
-    case 'roster':{const ids=new Set();for(const r of m.list||[]){if(r.id===MP.id)continue;ids.add(r.id);const P=getPlayer(r.id);P.name=cleanName(r.name);P.color=Math.max(0,Math.min(999,r.color|0));P.vote=voteOf(r.vote);P.hat=cosOf(r.hat,HATS);P.face=cosOf(r.face,FACES);P.body=cosOf(r.body,BODIES);P.arm=cosOf(r.arm,ARMSC);P.mon=Math.max(0,Math.min(3,r.mon|0));setApeLook(P.ape,P.color,P.name)}ROT.next=m.next||'';
+    case 'roster':{const ids=new Set();for(const r of m.list||[]){if(r.id===MP.id)continue;ids.add(r.id);const P=getPlayer(r.id);P.name=cleanName(r.name);P.color=Math.max(0,Math.min(999,r.color|0));P.vote=voteOf(r.vote);P.hat=cosOf(r.hat,HATS);P.face=cosOf(r.face,FACES);P.body=cosOf(r.body,BODIES);P.arm=cosOf(r.arm,ARMSC);P.mon=Math.max(0,Math.min(3,r.mon|0));P.cr=!!r.cr;P.gold=!!r.gf;setApeLook(P.ape,P.color,P.name,P.cr,P.gold)}ROT.next=m.next||'';
       for(const[id,P]of MP.players)if(!ids.has(id)){vcHang(id);removeAvatar(P);MP.players.delete(id)}vcCallAll();termDraw();break}
     case 'ping':if(MP.hostConn&&MP.hostConn.open)try{MP.hostConn.send({t:'pong',ts:m.ts})}catch(e){}if(m.pings){for(const id in m.pings){const Q=MP.players.get(id);if(Q)Q.ping=m.pings[id]}MP.myPing=m.pings[MP.id]}break;
     case 'bye':{vcHang(m.id);const P=MP.players.get(m.id);if(P){removeAvatar(P);MP.players.delete(m.id)}termDraw();break}
@@ -2733,6 +2924,11 @@ function handle(m){
     case 'late':{game='play';soloAI=false;myRole='ghost';curMap=voteOf(m.map)<0?0:voteOf(m.map);const sp=randomSpawn();teleport(sp,sp.yaw);showFloor('A round is already running on '+MAPS[curMap].short+'. You are watching as a ghost.');break}
     case 'noise':{const P=MP.players.get(m.from);if(P)P.lastNoise=t;if(myRole==='monster'&&game==='play')ring(m.x,m.y,m.z,m.r);break}
     case 'grab':eliminate(m.victim,false);break;
+    case 'poop':{if(m.from===MP.id||!Array.isArray(m.p)||!Array.isArray(m.v))break;const P=MP.players.get(m.from);if(!P||!P.cr)break;poopThrow(new THREE.Vector3(+m.p[0],+m.p[1],+m.p[2]),new THREE.Vector3(+m.v[0],+m.v[1],+m.v[2]),false);break}
+    case 'pkill':{if(m.from===MP.id||!Array.isArray(m.p))break;const P=MP.players.get(m.from);if(!P||!P.cr)break;for(let i=POOP.list.length-1;i>=0;i--)if(!POOP.list[i].own){scene.remove(POOP.list[i].o);POOP.list.splice(i,1);break}
+      poopKill(String(m.victim),new THREE.Vector3(+m.p[0],+m.p[1],+m.p[2]));break}
+    case 'pboom':{if(m.from===MP.id||!Array.isArray(m.p))break;const P=MP.players.get(m.from);if(!P||!P.cr)break;for(let i=POOP.list.length-1;i>=0;i--)if(!POOP.list[i].own){scene.remove(POOP.list[i].o);POOP.list.splice(i,1);break}
+      poopBoom(String(m.id),new THREE.Vector3(+m.p[0],+m.p[1],+m.p[2]));break}
     case 'hold':if(m.from===monsterId){holdStart(m.victim,m.hk);if(m.victim===MP.id)LASSOED=null}break;
     case 'lcatch':if(m.from===monsterId&&m.victim===MP.id&&myRole!=='ghost'){LASSOED={t:0};scream();showFloor('The lasso caught you! It is dragging you in.')}break;
     case 'drop':if(m.from===monsterId&&HOLD.v===m.victim)holdEnd();break;
@@ -3209,7 +3405,7 @@ function randomSpawn(away,mi=curMap){const W=WALKM[mi]||WALKM[0];
   const f=ninfo(W[0]);return{x:f.x*S+S/2,y:LY[f.l],z:f.z*S+S/2,yaw:0};
 }
 function teleport(p,yw){pos.set(p.x,p.y,p.z);curFloor=levelOf(p.y);vel.x=vel.z=0;hidden=null;camLerp=0;if(yw!==undefined)yaw=yw;if(inVR)vrPending=true;else camera.position.set(pos.x,pos.y+camH,pos.z)}
-function setMonsterLook(on){setNight(on);setApeLook(LA,myColor,'');for(const b of[MA,...Object.values(MAK)])b.g.visible=on&&inVR&&b===monBody();if(on)LA.g.visible=false}
+function setMonsterLook(on){setNight(on);setApeLook(LA,myColor,'',myCreator,myGold);for(const b of[MA,...Object.values(MAK)])b.g.visible=on&&inVR&&b===monBody();if(on)LA.g.visible=false}
 function beginPressed(){
   if(game!=='lobby'){mpStatus('A round is already running.');return}
   if(mpOn()&&MP.players.size>0){if(MP.host)hostStart();else{mpSend({t:'begin'});mpStatus('Asking the host to start...')}}
@@ -3452,7 +3648,7 @@ Object.assign(M,{x:MSPAWN.x,y:MSPAWN.y,z:MSPAWN.z,h:Math.PI});M.g.position.set(M
 
 /* ---------- input ---------- */
 const keys={};
-addEventListener('keydown',e=>{keys[e.code]=true;if(running&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'&&!e.repeat)poopKey();if(running&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(!running||e.repeat)return;if(e.code==='KeyF')toggleFlash();if(e.code==='KeyC')toggleCrouch();if(e.code==='KeyE')interact();if(e.code==='KeyM')micToggle();if(e.code==='KeyQ'&&myRole==='monster'&&HOLD.v)sendDrop()});
 function toggleCrouch(){if(hidden)return;crouch=!crouch;crouchBtn.classList.toggle('on',crouch)}
 function interact(){
@@ -3703,13 +3899,14 @@ function updateLights(dt){
 function frame(now){
   const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;t+=dt;
   if(inVR)pollXR();else pollPad();
-  if(running){update(dt);if(game==='play'&&soloAI)updateMonster(dt)}
+  if(running){update(dt);if(game==='play'&&soloAI&&!(MBOOM.t>0))updateMonster(dt)}
   else if(dying>0)updateDeath(dt);
   else if(!needReset&&!inVR)camera.rotation.set(pitch+Math.sin(t*.4)*.02,yaw+Math.sin(t*.25)*.05,0);
   mpFrame(dt);vcFrame(dt);updateBlood(dt);updatePieces(dt);monsterWeapons(dt);updateFire(dt);updateBurns(dt);updateNPCs(dt);musicTick(dt);
   // the last survivor is dead but still in the creature's hands: the round ends when it lets go (or after 10 seconds)
   if(MP.endWait>0){MP.endWait-=dt;if(MP.endWait<=0||!HOLD.v){MP.endWait=0;if(MP.host&&game==='play')hostEnd('monster')}}
   if(HOLD.v===MP.id&&myRole!=='ghost'&&inMatch()){monHand(HOLD.hk,_mh);if(inVR){placeHead(_mh.x,_mh.y+.34,_mh.z);V.set(0,0,0)}else{pos.set(_mh.x,_mh.y+.34-restH(),_mh.z);vel.x=vel.z=0;camera.position.set(_mh.x,_mh.y+.34,_mh.z)}}if(!M.g.visible)skinMonster();
+  try{poopFrame(dt)}catch(e){}
   splatT-=dt;{const o=Math.max(0,Math.min(1,splatT/2.5));const el=document.getElementById('splat');if(el)el.style.opacity=inVR?0:o*.92;vrSplatM.material.opacity=o*.9;vrSplatM.visible=inVR&&o>0}
   updateLights(dt);applyFx(dt);if(ac)audio3D();
   if(inVR){vrFloorT-=dt;vrHUD(menuOpen?titleEl.textContent:vrFloorT>0?floorEl.textContent:'',menuOpen?(needReset?vrMenuLast+' ':'')+vrMenuSub:(vrPrompt||mpLine()))}
