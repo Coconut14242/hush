@@ -65,7 +65,7 @@
   "potted_plant_02",
   "potted_plant_04"
  ],
- "sounds_about": "Free CC0 (public domain) sound effects from OpenGameArt.org, downloaded by tools/get_assets.py on every publish. kind = which game sound it replaces: roar (monster screech), growl (monster idle), scream, gore, door, click, snap, slap, splash, step0..step8 (footsteps per map).",
+ "sounds_about": "Free CC0 (public domain) sound effects from OpenGameArt.org, downloaded by tools/get_assets.py on every publish. kind = which game sound it replaces: roar (monster screech), growl (monster idle), scream, gore, door, click, snap, slap, splash, step0..step8 (footsteps per map). Surface footsteps (st*), the Hollow's steps (hstep), and gore (gore/splat/crunch) are also downloaded; credits for CC-BY packs are in CREDITS.txt.",
  "sounds": [
   {
    "kind": "roar",
@@ -248,6 +248,248 @@
    ],
    "max": 4,
    "tag": "s"
+  },
+  {
+   "kind": "gore",
+   "url": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-wet_squish_slurp_impacts.7z",
+   "max": 8,
+   "tag": "w"
+  },
+  {
+   "kind": "splat",
+   "url": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-extreme_splatter.7z",
+   "max": 8,
+   "tag": "x"
+  },
+  {
+   "kind": "splat",
+   "url": "https://opengameart.org/sites/default/files/squishsplat_impact.mp3"
+  },
+  {
+   "kind": "crunch",
+   "url": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-break_crunch_impact.7z",
+   "max": 5,
+   "tag": "c"
+  },
+  {
+   "kind": "crunch",
+   "url": "https://opengameart.org/sites/default/files/pumpkin_break_01.ogg"
+  },
+  {
+   "kind": "crunch",
+   "url": "https://opengameart.org/sites/default/files/pumpkin_break_02.ogg"
+  },
+  {
+   "kind": "hstep",
+   "url": "https://opengameart.org/sites/default/files/25-CC0-mud-sfx.zip",
+   "max": 12,
+   "tag": "m"
+  },
+  {
+   "kind": "stwood",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "wood"
+   ],
+   "max": 4,
+   "tag": "k"
+  },
+  {
+   "kind": "ststone",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "stone"
+   ],
+   "max": 4,
+   "tag": "k"
+  },
+  {
+   "kind": "stgrass",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "leaves"
+   ],
+   "max": 4,
+   "tag": "k"
+  },
+  {
+   "kind": "stgravel",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "gravel"
+   ],
+   "max": 4,
+   "tag": "k"
+  },
+  {
+   "kind": "stmud",
+   "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps.zip",
+   "pick": [
+    "mud"
+   ],
+   "max": 4,
+   "tag": "k"
+  },
+  {
+   "kind": "stmud",
+   "url": "https://opengameart.org/sites/default/files/25-CC0-mud-sfx.zip",
+   "max": 4,
+   "tag": "m"
+  },
+  {
+   "kind": "stgrass",
+   "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+   "pick": [
+    "grass",
+    "sand"
+   ],
+   "ext": [
+    ".ogg"
+   ],
+   "max": 6,
+   "tag": "f"
+  },
+  {
+   "kind": "ststone",
+   "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+   "pick": [
+    "stone"
+   ],
+   "ext": [
+    ".ogg"
+   ],
+   "max": 6,
+   "tag": "f"
+  },
+  {
+   "kind": "stconc",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "concrete",
+    "normal",
+    "boot",
+    "shoe",
+    "hard"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "skelet",
+    "mech",
+    "grass",
+    "gravel",
+    "metal",
+    "water",
+    "wood",
+    "polish",
+    "tile",
+    "gym"
+   ],
+   "max": 8,
+   "tag": "c"
+  },
+  {
+   "kind": "sttile",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "polish",
+    "tile",
+    "gym",
+    "squeak"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 8,
+   "tag": "c"
+  },
+  {
+   "kind": "stgrass",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "grass",
+    "dirt",
+    "leaves"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 6,
+   "tag": "c"
+  },
+  {
+   "kind": "stgravel",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "gravel",
+    "rubble"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 6,
+   "tag": "c"
+  },
+  {
+   "kind": "stmetal",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "metal",
+    "ladder",
+    "grate"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 8,
+   "tag": "c"
+  },
+  {
+   "kind": "stwater",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "water",
+    "puddle",
+    "pool"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 6,
+   "tag": "c"
+  },
+  {
+   "kind": "stwood",
+   "url": "https://opengameart.org/sites/default/files/footsteps.zip",
+   "pick": [
+    "wood"
+   ],
+   "skip": [
+    "dog",
+    "bone",
+    "mech"
+   ],
+   "max": 6,
+   "tag": "c"
+  },
+  {
+   "kind": "stcarpet",
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "pick": [
+    "footstep"
+   ],
+   "max": 6,
+   "tag": "k"
   }
  ]
 }

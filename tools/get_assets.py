@@ -86,19 +86,41 @@ def main():
         try:
             data = get(url)
             found = []
-            if url.lower().endswith(".zip"):
+            exts = tuple(entry.get("ext", [".ogg", ".mp3", ".wav"]))
+            skip = [p.lower() for p in entry.get("skip", [])]
+            members = []  # (path, bytes)
+            low_url = url.lower().split("?")[0]
+            if low_url.endswith(".zip"):
                 import io, zipfile
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
                     for n in sorted(z.namelist()):
-                        low = n.lower()
-                        if not low.endswith((".ogg", ".mp3", ".wav")) or "__macosx" in low:
-                            continue
-                        base = os.path.basename(low)
-                        if pick and not any(p in base for p in pick):
-                            continue
-                        found.append((os.path.splitext(n)[1].lower(), z.read(n)))
+                        members.append((n, (lambda n=n: z.read(n))))
+                    members = [(n, r()) for n, r in members if n.lower().endswith(exts)]
+            elif low_url.endswith(".7z"):
+                # 7z packs: GitHub's build machines have the 7z tool
+                import tempfile, subprocess
+                with tempfile.TemporaryDirectory() as td:
+                    arc = os.path.join(td, "pack.7z")
+                    open(arc, "wb").write(data)
+                    subprocess.run(["7z", "x", "-y", "-o" + os.path.join(td, "x"), arc], check=True, stdout=subprocess.DEVNULL)
+                    for root, _, files in os.walk(os.path.join(td, "x")):
+                        for fn in sorted(files):
+                            if fn.lower().endswith(exts):
+                                p = os.path.join(root, fn)
+                                members.append((os.path.relpath(p, td), open(p, "rb").read()))
+                    members.sort()
             else:
                 found.append((os.path.splitext(url.split("?")[0])[1].lower() or ".ogg", data))
+            for n, blob in members:
+                low = n.lower().replace("\\", "/")
+                if "__macosx" in low or any(k in low for k in skip):
+                    continue
+                if pick and not any(p in low for p in pick):
+                    continue
+                found.append((os.path.splitext(n)[1].lower(), blob))
+            if len(found) > limit:  # spread the picks across the pack for variety
+                step = len(found) / float(limit)
+                found = [found[int(i * step)] for i in range(limit)]
             saved = 0
             for ext, blob in found[:limit]:
                 tag = entry.get("tag") or "dl"

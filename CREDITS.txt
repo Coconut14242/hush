@@ -1,0 +1,11 @@
+HUSH - sound credits
+
+Most sounds in HUSH are CC0 (public domain) and need no credit, but we thank their authors:
+  Independent.nu (wet squish/slurp impacts, extreme splatter, break/crunch impacts), EZduzziteh (squish sounds),
+  TinyWorlds ([kdd] different steps, break pumpkin), Fantozzi (footsteps), rubberduck (25 CC0 mud sfx),
+  Kenney (RPG sound pack), and the creature/scream packs on OpenGameArt.org.
+
+CC-BY 3.0 (credit required):
+  "Footsteps on different surfaces" by congusbongus, mastered from sounds by various freesound.org authors
+  https://opengameart.org/content/footsteps-on-different-surfaces
+  License: https://creativecommons.org/licenses/by/3.0/
