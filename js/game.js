@@ -1332,10 +1332,11 @@ function armProfile(u,r1,r2,r3,r4,split,b1,b2){if(u<split){const k=u/split;retur
 
 /* ---------- apes: the local player's body and every remote player ---------- */
 // bright = the survivors' fur: light strands so the colour you pick stays vivid
-function furTex(bright){const r=rng(17),[c,g]=mk(512,512);g.fillStyle=bright?'#ece8e2':'#a9a49c';g.fillRect(0,0,512,512);
-  for(let i=0;i<120;i++)stain(g,r()*512,r()*512,20+r()*60,r()<.5?(bright?'rgba(150,146,140,':'rgba(70,64,58,'):'rgba(200,195,186,',.25);
-  for(let i=0;i<14000;i++){const x=r()*512,y=r()*512,a=1.5+(r()-.5)*.5,l=5+r()*16,d=r();g.strokeStyle=bright?(d<.3?`rgba(70,64,58,${.15+r()*.25})`:d<.75?`rgba(190,184,176,${.25+r()*.35})`:`rgba(255,253,250,${.25+r()*.35})`):d<.45?`rgba(28,24,20,${.25+r()*.4})`:d<.85?`rgba(120,112,102,${.25+r()*.35})`:`rgba(240,236,228,${.2+r()*.3})`;
-    g.lineWidth=.6+r()*1.1;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l*.5+(r()-.5)*3,y+Math.sin(a)*l*.5,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}return c}
+// the survivors' (bright) fur is kept soft: fewer, fainter, longer strands and gentle patches, so it reads as smooth fur
+function furTex(bright){const r=rng(17),[c,g]=mk(512,512);g.fillStyle=bright?'#e9e5df':'#a9a49c';g.fillRect(0,0,512,512);
+  for(let i=0;i<120;i++)stain(g,r()*512,r()*512,20+r()*60,r()<.5?(bright?'rgba(170,166,160,':'rgba(70,64,58,'):'rgba(200,195,186,',bright?.12:.25);
+  for(let i=0;i<(bright?8000:14000);i++){const x=r()*512,y=r()*512,a=1.5+(r()-.5)*(bright?.3:.5),l=bright?10+r()*18:5+r()*16,d=r();g.strokeStyle=bright?(d<.12?`rgba(110,104,98,${.06+r()*.1})`:d<.7?`rgba(205,200,192,${.12+r()*.18})`:`rgba(255,253,250,${.12+r()*.2})`):d<.45?`rgba(28,24,20,${.25+r()*.4})`:d<.85?`rgba(120,112,102,${.25+r()*.35})`:`rgba(240,236,228,${.2+r()*.3})`;
+    g.lineWidth=bright?1.2+r()*1.6:.6+r()*1.1;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l*.5+(r()-.5)*3,y+Math.sin(a)*l*.5,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}return c}
 function skinTexA(){const r=rng(21),[c,g]=mk(256,256);g.fillStyle='#3b3430';g.fillRect(0,0,256,256);
   speck(g,r,6000,0,0,256,256,v=>v<.5?`rgba(14,11,9,${v*.5})`:`rgba(92,82,74,${(v-.5)*.4})`,1.6);
   g.strokeStyle='rgba(12,10,8,.55)';for(let i=0;i<90;i++){const x=r()*256,y=r()*256,l=8+r()*30;g.lineWidth=.6+r();g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+l*.3,y+(r()-.5)*5,x+l*.7,y+(r()-.5)*5,x+l,y+(r()-.5)*4);g.stroke()}return c}
@@ -1574,7 +1575,7 @@ function poseApe(A,hp,yw,dt,HL,HR,synth){
     sT.set(hp.x+Rx*R.side*sw-Fx*.03,hp.y-sd,hp.z+Rz*R.side*sw-Fz*.03);poseArm(A,R,sT,H,dt,Rx,Rz);
   }
   poseNeck(A);
-  (A.hp=A.hp||new THREE.Vector3()).copy(hp);A.posed=true;if(A.glb)hglbPose(A);
+  (A.hp=A.hp||new THREE.Vector3()).copy(hp);A.posed=true;if(A.glb)hglbPose(A);if(A.sglb)sglbPose(A);
 }
 // a neck: skinned fur from inside the top of the body to inside the bottom of the head, so the head never floats.
 // b = point in the torso, t = point in the head (their own spaces), r0/r1 = radius at the body / at the head
@@ -2995,6 +2996,47 @@ function hglbPose(A){const G=A.glb,cut=A.cut||{};A.torso.position.copy(A.hp);A.t
     if(H&&!H.ai&&H!==synthH)g.hg.quaternion.copy(H.q).multiply(handPitchQ()).multiply(QHX);else g.hg.quaternion.copy(g.ag.quaternion);
     hglbCurl(g.hm,[R.trig,R.grp,Math.max(R.thumb,R.grp*.6)])}}
 hglbLoad();
+/* ---------- the sculpted Slice: assets/extra/slice_full.glb (made in Blender, colours baked into textures) ----------
+   Four parts: torso, head (forehead blade and all) and two sword arms that pivot at the shoulders. Empties in the file mark
+   the eye, shoulders, elbows and where each blade starts and ends, so the cutting edges line up with what you see.
+   If the file isn't there (offline copies) the built-in Slice is used instead. */
+const SGLB={ok:false,parts:null,list:[]},SGS=.24;
+function sglbLoad(){try{const pre=window.HUSH_ASSETS&&HUSH_ASSETS.models&&HUSH_ASSETS.models['x:slice_full'];if(pre){sglbUse({scene:pre});return}
+  if(!THREE.GLTFLoader||typeof location==='undefined'||location.protocol==='file:')return;new THREE.GLTFLoader().load('assets/extra/slice_full.glb',sglbUse,undefined,()=>{})}catch(e){console.warn('HUSH: Slice model not used',e)}}
+function sglbUse(g){try{
+    const root=g.scene;root.updateMatrixWorld(true);
+    const find=n=>{let r=null;root.traverse(o=>{if(!r&&o.name&&o.name.replace(/[._]\d+$/,'')===n)r=o});if(!r)throw n;return r};
+    // Blender's Z-up turned glTF Y-up, facing +Z: turn it to face -Z like the rest of the game and put the eyes at the origin
+    const MC=new THREE.Matrix4().makeRotationY(Math.PI),eye=find('Slice_Eye').getWorldPosition(new THREE.Vector3()).applyMatrix4(MC);
+    const pt=n=>find(n).getWorldPosition(new THREE.Vector3()).applyMatrix4(MC).sub(eye).multiplyScalar(SGS);
+    const part=(n,pivot,q)=>{const o=find(n);let me=o.isMesh?o:null;if(!me)o.traverse(c=>{if(!me&&c.isMesh)me=c});if(!me)throw n;
+      const gq=me.geometry.clone();gq.applyMatrix4(me.matrixWorld);gq.applyMatrix4(MC);gq.translate(-eye.x,-eye.y,-eye.z);gq.scale(SGS,SGS,SGS);
+      if(pivot)gq.translate(-pivot.x,-pivot.y,-pivot.z);if(q)gq.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));gq.computeBoundingSphere();
+      const m=me.material;m.metalness=0;m.roughness=.72;if(!m.userData.sdark){m.userData.sdark=1;m.color.multiplyScalar(.45)}if(m.map)m.map.anisotropy=4;return{g:gq,m}};
+    const P={torso:part('Slice_Torso_game'),head:part('Slice_Head_game'),hb0:pt('Slice_HBladeBase'),hb1:pt('Slice_HBladeTip'),arm:{}};
+    for(const[k,s]of[['right','R'],['left','L']]){const sh=pt('Slice_Shoulder_'+s),el=pt('Slice_Elbow_'+s),ax=el.clone().sub(sh),L0=ax.length();ax.normalize();
+      const q=new THREE.Quaternion().setFromUnitVectors(ax,DOWNV),loc=p=>p.clone().sub(sh).applyQuaternion(q);
+      P.arm[k]={...part('Slice_Arm_'+s+'_game',sh,q),sh,L0,b0:loc(pt('Slice_BladeBase_'+s)),b1:loc(pt('Slice_Tip_'+s))}}
+    SGLB.parts=P;SGLB.ok=true;for(const A of SGLB.list)sglbAttach(A)}catch(e){console.warn('HUSH: Slice model not used',e)}}
+// put an invisible cutting blade (the built-in sword, kept for its b0/b1 edge points) along a line in its parent's space
+function sglbBlade(sw,p0,p1){sw.traverse(o=>{if(o.isMesh)o.visible=false});const d=p1.clone().sub(p0),L=d.length();sw.position.copy(p0);
+  sw.quaternion.setFromUnitVectors(UPV,d.normalize());sw.scale.setScalar(1);sw.b0.position.set(0,.06,0);sw.b1.position.set(0,L,0)}
+function sglbAttach(A){if(A.sglb||!SGLB.ok)return;const P=SGLB.parts,mesh=(p,parent)=>{const m=new THREE.Mesh(p.g,p.m);m.castShadow=true;parent.add(m);return m};
+  for(const c of A.torso.children)if(c.isMesh)c.visible=false;mesh(P.torso,A.torso);
+  if(A.head){for(const c of A.head.children)if(c.isMesh)c.visible=false;A.head.scale.setScalar(1);mesh(P.head,A.head);
+    const fs=A.head.children.find(c=>c.b1);if(fs)sglbBlade(fs,P.hb0,P.hb1)}
+  if(A.neck&&A.neck.C)A.neck.C.mesh.visible=false;A.neck=null;A.sglb={};
+  for(const k of['right','left']){const R=A.arms[k],ag=new THREE.Group();mesh(P.arm[k],ag);A.g.add(ag);ag.visible=false;
+    const sw=R.hand.children.find(c=>c.b1);if(sw){ag.add(sw);sglbBlade(sw,P.arm[k].b0,P.arm[k].b1)}
+    A.sglb[k]={ag,sh:P.arm[k].sh,L0:P.arm[k].L0};R.limb.mesh.visible=false}
+  if(A.posed)sglbPose(A)}
+// sword arms: rigid from the shoulder, aimed at the hand (stretched a little); the blade carries on past the elbow
+function sglbPose(A){const G=A.sglb,cut=A.cut||{};A.torso.position.copy(A.hp);A.torso.updateMatrixWorld(true);
+  for(const k of['right','left']){const R=A.arms[k],g=G[k];R.limb.mesh.visible=false;const on=!cut[k]&&!!R.lastOn;g.ag.visible=on;if(!on)continue;
+    const sW=A.torso.localToWorld(_hs.copy(g.sh));_hd.subVectors(R.jW,sW);const L=_hd.length();if(L<1e-4)_hd.set(0,-1,0);else _hd.multiplyScalar(1/L);
+    const kk=Math.max(.72,Math.min(1.35,L/g.L0));_hq.setFromAxisAngle(UPV,A.bodyYaw);_hq2.copy(_hq).invert();_hl.copy(_hd).applyQuaternion(_hq2);
+    _hq3.setFromUnitVectors(DOWNV,_hl);g.ag.quaternion.copy(_hq).multiply(_hq3);g.ag.position.copy(sW);g.ag.scale.set(1,kk,1)}}
+sglbLoad();
 function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K.a[0],tear:null,bodyYaw:0,head:null,tag:null,mon:true,sw:.34,sd:.3,td:.62,kind,blades:[]};scene.add(A.g);
   const torso=new THREE.Group();A.g.add(torso);A.torso=torso;torso.add(new THREE.Mesh(modelGeo('bBody'+kind),K.a));
   if(kind===0)A.td=.45;
@@ -3015,7 +3057,7 @@ function buildBrute(kind,withHead){const K=MK[kind],A={g:new THREE.Group(),fur:K
   if(kind===3){A.gun=flamer();A.gun.position.y=.04;A.arms.right.hand.add(A.gun);
     for(const sd of[-1,1]){cyl(.11,.11,.62,mGunR,sd*.14,.12,.37,torso,16);blob(.11,.05,.11,mGunM,sd*.14,.43,.37,torso);blob(.11,.05,.11,mGunM,sd*.14,-.19,.37,torso)}
     box(.6,.05,.04,mRubber,0,.25,.47,torso);box(.6,.05,.04,mRubber,0,0,.47,torso)}
-  A.g.visible=false;A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});if(kind===0){HGLB.list.push(A);hglbAttach(A)}return A}
+  A.g.visible=false;A.g.traverse(o=>{if(o.isMesh)o.castShadow=true});if(kind===0){HGLB.list.push(A);hglbAttach(A)}if(kind===1){SGLB.list.push(A);sglbAttach(A)}return A}
 const MAK={0:buildBrute(0,false),1:buildBrute(1,false),2:buildBrute(2,false),3:buildBrute(3,false),4:buildBrute(4,false)},RBK={0:buildBrute(0,true),1:buildBrute(1,true),2:buildBrute(2,true),3:buildBrute(3,true),4:buildBrute(4,true)};
 
 /* ---------- push buttons: touch one with a hand in VR, or look at it and press E ---------- */
