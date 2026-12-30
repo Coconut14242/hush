@@ -1288,7 +1288,7 @@ function updateGT(dt){
       if(anyTouch&&bodySpeed>GT.LIMIT){const mon=isMonLocal(),cap=GT.MAX_JUMP*(mon?1.75:1);V.copy(tA).multiplyScalar(Math.min(GT.MULT*(mon?1.2:1),cap/bodySpeed))}}}
   if(ground&&!anyTouch){const f=Math.exp(-GT.FRICTION*dt);V.x*=f;V.z*=f}
   camera.getWorldPosition(hw);yaw=headYaw();pos.set(hw.x,hw.y-restH(),hw.z);
-  if(hw.y<-4||hw.y>LY[NL-1]+44){pos.set(SPAWN.x,SPAWN.y,SPAWN.z);vrPlace()}
+  if(hw.y<-4||hw.y>Math.max(...LY)+44){pos.set(SPAWN.x,SPAWN.y,SPAWN.z);vrPlace()}
   const lvl=bodySpeed<.3?0:bodySpeed<1.2?1:bodySpeed<3.5?2:3;curNoise=[0,3.5,11,26][lvl]*(lvl?wetK():1);setNoise(Math.min(3,lvl+(lvl&&onWater()?1:0)));
   findSpot(levelOf(pos.y));vrPrompt=spotPrompt('A');
   drawPlayer(dt);termTouch();monsterGrabVR();
