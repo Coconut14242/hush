@@ -71,3 +71,9 @@ Without them the game uses its own synthesised sounds.
 ## Credits
 
 Textures and models: Poly Haven (polyhaven.com), CC0. Engine: three.js. Multiplayer: PeerJS.
+
+## The lab lobby
+The lobby is the hidden underground lab, modelled in Blender (Lobby.blend) and exported to `assets/extra/lobby.glb`.
+`js/lobbydata.js` holds its floor/ceiling heights, collision boxes and plot positions. Rooms: spawn (terminal, sandbox portal),
+wardrobe (down the stairs), containment with the monster statues (up the stairs), the lounge (chess, arm wrestling, snacks)
+and the BioScience wing, where every player farms their own plot (saved on the device). Upload all of `js/` and `assets/extra/`.
